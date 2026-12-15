@@ -105,3 +105,10 @@ tr.changed td { color: var(--accent); }
 #takes tr[data-id] { cursor: pointer; }
 #takes tr.selected td { background: #222932; }
 #takes td.actions { text-align: right; display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Sound check */
+.sound-check { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.sc-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.sc-head h3 { margin: 0; font-size: 15px; }
+.sc-head label { display: inline-flex; gap: 6px; align-items: center; }
+.sc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

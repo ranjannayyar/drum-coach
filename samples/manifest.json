@@ -1,0 +1,158 @@
+{
+ "kick": [
+  {
+   "file": "kick_soft.ogg",
+   "peak": 0.073,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "kick_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "snare": [
+  {
+   "file": "snare_soft.ogg",
+   "peak": 0.101,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "snare_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "snare_rim": [
+  {
+   "file": "snare_rim_soft.ogg",
+   "peak": 0.32,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "snare_rim_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "tom_hi": [
+  {
+   "file": "tom_hi_soft.ogg",
+   "peak": 0.211,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "tom_hi_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "tom_lo": [
+  {
+   "file": "tom_lo_soft.ogg",
+   "peak": 0.218,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "tom_lo_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "crash1": [
+  {
+   "file": "crash1_soft.ogg",
+   "peak": 0.158,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "crash1_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "crash2": [
+  {
+   "file": "crash2_soft.ogg",
+   "peak": 0.367,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "crash2_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "ride": [
+  {
+   "file": "ride_soft.ogg",
+   "peak": 0.084,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "ride_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "ride_bell": [
+  {
+   "file": "ride_bell_soft.ogg",
+   "peak": 0.101,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "ride_bell_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "hh_closed": [
+  {
+   "file": "hh_closed_soft.ogg",
+   "peak": 0.139,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "hh_closed_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "hh_open": [
+  {
+   "file": "hh_open_soft.ogg",
+   "peak": 0.084,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "hh_open_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "hh_half": [
+  {
+   "file": "hh_half_soft.ogg",
+   "peak": 0.195,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "hh_half_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ],
+ "hh_pedal": [
+  {
+   "file": "hh_pedal_soft.ogg",
+   "peak": 0.154,
+   "onsetMs": 2.0
+  },
+  {
+   "file": "hh_pedal_hard.ogg",
+   "peak": 0.7,
+   "onsetMs": 2.0
+  }
+ ]
+}

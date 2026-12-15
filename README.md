@@ -65,6 +65,7 @@ If something's off, **Calibrate → Save kit map to file** and share the JSON. I
 - [ ] Open hi-hats show as rings, pedal chicks as ×, snare rims as diamonds.
 - [ ] **▶ Play** plays it back with drum sounds (and the click, if ticked) and you recognise what you played.
 - [ ] Takes are still there after closing and reopening the app.
+- [ ] On **Live → Sound check**, every sound plays and sounds like the right drum.
 - [ ] Optional: tick "Play app drum sounds while I play" if you want to hear the app's sounds live from the laptop.
 
 ## How it works
@@ -76,6 +77,6 @@ Plain HTML/CSS/JavaScript, no build step and no dependencies.
 - `js/kitmap.js` — the saved note → zone map and hi-hat pedal range (in `localStorage`). If the kit sends the same note for open and closed hi-hat, it's mapped to "hi-hat (by pedal)" and resolved using the CC4 position at the moment of the hit.
 - `js/calibration.js` — the step-by-step calibration wizard.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
-- `js/audio.js` — shared Web Audio context, synthesised drum kit (no sample files) and the click.
+- `js/audio.js` — shared Web Audio context, the drum sounds and the click. Playback uses recorded acoustic samples from `samples/` (CC0 *Virtuosity Drums*, soft + hard layer per sound, hi-hat closed/half/open chosen by pedal position), with synthesised sounds as a fallback.
 - `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

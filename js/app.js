@@ -39,6 +39,39 @@
     el.classList.add('hit');
   }
 
+  // ---------- Sound check ----------
+  const SOUND_CHECK = [
+    ['Kick', 'kick'], ['Snare', 'snare'], ['Snare rim', 'snare_rim'],
+    ['Hi-hat closed', 'hh_closed', 0], ['Hi-hat half-open', 'hh_open', 0.45], ['Hi-hat open', 'hh_open', 1], ['Hi-hat pedal', 'hh_pedal'],
+    ['Tom 1', 'tom1'], ['Tom 2', 'tom2'], ['Tom 3', 'tom3'], ['Floor tom', 'tom4'],
+    ['Crash 1', 'crash1'], ['Crash 2', 'crash2'], ['Ride', 'ride'], ['Ride bell', 'ride_bell'],
+  ];
+  const scButtons = document.getElementById('sc-buttons');
+  const scVel = document.getElementById('sc-vel');
+  scButtons.innerHTML = SOUND_CHECK.map(([label], i) => `<button class="small-btn" data-sc="${i}">${label}</button>`).join('');
+  async function audition(zone, openness) {
+    await window.DrumAudio.resume();
+    const v = Number(scVel.value);
+    window.DrumAudio.play(zone, v, 0, openness == null ? 0 : openness);
+    const z = zoneById[zone];
+    if (z) flash(z.piece, v, zone.startsWith('hh_') ? (zone === 'hh_pedal' ? 'pedal' : openness >= 0.6 ? 'open' : openness > 0 ? 'half' : 'closed') : '');
+  }
+  scButtons.addEventListener('click', e => {
+    const b = e.target.closest('[data-sc]');
+    if (!b) return;
+    const [, zone, openness] = SOUND_CHECK[Number(b.dataset.sc)];
+    audition(zone, openness);
+  });
+  const PIECE_DEFAULT_ZONE = { hihat: 'hh_closed' };
+  Object.entries(pieceEls).forEach(([pieceId, el]) => {
+    el.style.cursor = 'pointer';
+    el.title = 'Click to hear this sound';
+    el.addEventListener('click', () => audition(PIECE_DEFAULT_ZONE[pieceId] || pieceId, 0));
+  });
+  window.DrumAudio.loadSamples().then(state => {
+    document.getElementById('sc-source').textContent = state === 'ready' ? 'Sounds: recorded acoustic kit' : 'Sounds: synthesised (recorded kit failed to load)';
+  });
+
   // ---------- Live hit handling ----------
   let firstHitTime = null;
   let hitCount = 0;

@@ -64,7 +64,7 @@
   const TOM_PITCH = { tom1: 230, tom2: 180, tom3: 145, tom4: 105 };
 
   // ---------- the kit ----------
-  function play(zone, velocity = 100, when = 0, openness = 0, dest = null) {
+  function synthPlay(zone, velocity = 100, when = 0, openness = 0, dest = null) {
     const c = get();
     const t = Math.max(when || 0, c.currentTime);
     const v = Math.pow(Math.max(1, velocity) / 127, 1.4);
@@ -117,6 +117,76 @@
     }
   }
 
+  // ---------- sampled kit (CC0 "Virtuosity Drums", see samples/README.md) ----------
+  // Each sound has a soft and a hard recording; velocity picks the layer and sets the volume.
+  let samples = null;      // { name: [{ buffer, peak }, { buffer, peak }] } soft, hard
+  let samplesState = 'idle';
+  const SAMPLE_FOR = {
+    kick: ['kick', 1], snare: ['snare', 1], snare_rim: ['snare_rim', 1],
+    tom1: ['tom_hi', 1.12], tom2: ['tom_hi', 0.94], tom3: ['tom_lo', 1.12], tom4: ['tom_lo', 0.95],
+    crash1: ['crash1', 1], crash2: ['crash2', 1], ride: ['ride', 1], ride_bell: ['ride_bell', 1],
+    hh_closed: ['hh_closed', 1], hh_pedal: ['hh_pedal', 1], hh_open: ['hh_open', 1],
+  };
+  let hatVoice = null;
+
+  async function loadSamples(base = 'samples/') {
+    if (samplesState !== 'idle') return samplesState;
+    samplesState = 'loading';
+    try {
+      const c = get();
+      const manifest = await (await fetch(base + 'manifest.json')).json();
+      const out = {};
+      await Promise.all(Object.entries(manifest).map(async ([name, layers]) => {
+        out[name] = await Promise.all(layers.map(async l => ({
+          peak: l.peak,
+          buffer: await c.decodeAudioData(await (await fetch(base + l.file)).arrayBuffer()),
+        })));
+      }));
+      samples = out; samplesState = 'ready';
+    } catch (e) {
+      console.warn('Drum samples could not be loaded; using synthesised sounds.', e);
+      samplesState = 'failed';
+    }
+    return samplesState;
+  }
+
+  function hatSample(zone, openness) {
+    if (zone === 'hh_pedal') return 'hh_pedal';
+    if (openness == null || openness === 0) return zone === 'hh_open' ? 'hh_open' : 'hh_closed';
+    if (openness < 0.2) return 'hh_closed';
+    if (openness < 0.6) return 'hh_half';
+    return 'hh_open';
+  }
+
+  function samplePlay(zone, velocity, when, openness, dest) {
+    const map = SAMPLE_FOR[zone];
+    if (!map) return false;
+    let [name, rate] = map;
+    if (zone.startsWith('hh_')) name = hatSample(zone, openness);
+    const layers = samples[name];
+    if (!layers) return false;
+    const c = get();
+    const t = Math.max(when || 0, c.currentTime);
+    const v = Math.max(1, Math.min(127, velocity)) / 127;
+    const layer = layers.length > 1 && velocity < 72 ? layers[0] : layers[layers.length - 1];
+    const target = 0.75 * Math.pow(v, 1.6);
+    const src = c.createBufferSource(); src.buffer = layer.buffer; src.playbackRate.value = rate;
+    const g = c.createGain(); g.gain.value = Math.min(6, target / layer.peak);
+    src.connect(g); g.connect(dest || kitGain);
+    // A new hi-hat sound cuts off the previous one, like a real hi-hat closing.
+    if (zone.startsWith('hh_')) {
+      if (hatVoice) { hatVoice.gain.setTargetAtTime(0, t, 0.012); }
+      hatVoice = g;
+    }
+    src.start(t);
+    return true;
+  }
+
+  function play(zone, velocity = 100, when = 0, openness = 0, dest = null) {
+    if (samples && samplePlay(zone, velocity, when, openness, dest)) return;
+    synthPlay(zone, velocity, when, openness, dest);
+  }
+
   function click(when, accent, dest = null) {
     const c = get();
     const o = c.createOscillator(); o.type = 'square';
@@ -126,7 +196,8 @@
   }
 
   window.DrumAudio = {
-    get, resume, heardAt, audioTimeFor, play, click,
+    get, resume, heardAt, audioTimeFor, play, click, loadSamples,
+    samplesState: () => samplesState,
     // A disposable bus for scheduled playback: disconnect() it to silence everything queued on it.
     bus(kind) { get(); const b = ctx.createGain(); b.connect(kind === 'click' ? clickGain : kitGain); return b; },
     setKitVolume(x) { get(); kitGain.gain.value = x; },
