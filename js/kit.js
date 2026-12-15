@@ -38,25 +38,23 @@
     { id: 'kick',   label: 'Kick',    x: 50, y: 78, r: 11,  kind: 'kick' },
   ];
 
-  // General MIDI-style starting guess. Calibration overwrites this.
+  // Starting map: Ranjan's calibrated Millenium MPS-850 (also in presets/mps850.json).
+  // Calibration overwrites this. 'hihat_auto' = same note open and closed,
+  // decided by the hi-hat pedal position.
   const DEFAULT_MAP = {
-    36: 'kick', 35: 'kick',
-    38: 'snare', 40: 'snare_rim', 37: 'snare_rim',
-    42: 'hh_closed', 22: 'hh_closed',
-    46: 'hh_open', 26: 'hh_open',
-    44: 'hh_pedal',
-    48: 'tom1', 50: 'tom1',
-    45: 'tom2', 47: 'tom2',
-    43: 'tom3',
-    41: 'tom4', 58: 'tom4',
+    36: 'kick',
+    38: 'snare', 40: 'snare_rim',
+    42: 'hh_closed', 26: 'hihat_auto', 46: 'hihat_auto', 44: 'hh_pedal',
+    48: 'tom1', 45: 'tom2', 43: 'tom4',
     49: 'crash1', 55: 'crash1',
-    57: 'crash2', 52: 'crash2',
-    51: 'ride', 59: 'ride',
-    53: 'ride_bell',
+    51: 'crash2',
+    52: 'ride', 57: 'ride',
   };
+  const DEFAULT_HIHAT = { cc: 4, closedValue: 77, openValue: 0, openThreshold: 0.5 };
+
 
   const zoneById = Object.fromEntries(ZONES.map(z => [z.id, z]));
   const pieceById = Object.fromEntries(PIECES.map(p => [p.id, p]));
 
-  window.DrumKit = { ZONES, PIECES, DEFAULT_MAP, zoneById, pieceById };
+  window.DrumKit = { ZONES, PIECES, DEFAULT_MAP, DEFAULT_HIHAT, zoneById, pieceById };
 })();

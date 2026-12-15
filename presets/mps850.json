@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "calibrated": true,
+  "notes": {
+    "26": "hihat_auto",
+    "36": "kick",
+    "38": "snare",
+    "40": "snare_rim",
+    "42": "hh_closed",
+    "43": "tom4",
+    "44": "hh_pedal",
+    "45": "tom2",
+    "46": "hihat_auto",
+    "48": "tom1",
+    "49": "crash1",
+    "51": "crash2",
+    "52": "ride",
+    "55": "crash1",
+    "57": "ride"
+  },
+  "hihat": {
+    "cc": 4,
+    "closedValue": 77,
+    "openValue": 0,
+    "openThreshold": 0.5
+  },
+  "savedAt": "2026-12-15T23:06:01.419Z"
+}

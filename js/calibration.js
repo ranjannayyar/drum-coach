@@ -170,7 +170,7 @@
             <h2>Calibrate your kit</h2>
             <p>This teaches the app which pad sends which MIDI note, and how far your hi-hat pedal travels.
                A full calibration takes about two minutes (${steps.length} steps; optional ones can be skipped).</p>
-            <p class="muted">${m.calibrated ? `Last calibrated ${new Date(m.savedAt).toLocaleString()}.` : 'Not calibrated yet: the app is using a generic guess.'}</p>
+            <p class="muted">${m.calibrated ? `Last calibrated ${new Date(m.savedAt).toLocaleString()}.` : 'Not calibrated on this computer yet: using the built-in MPS-850 preset.'}</p>
             <div class="row"><button class="primary" data-act="start">${m.calibrated ? 'Redo full calibration' : 'Start calibration'}</button></div>
             <h3 class="cal-sub">Or redo just one pad</h3>
             <p class="muted small">Only that pad changes; everything else keeps its current setting.</p>

@@ -2,7 +2,7 @@
 // Stored in the browser's localStorage so it survives restarts.
 (function () {
   'use strict';
-  const { DEFAULT_MAP, zoneById } = window.DrumKit;
+  const { DEFAULT_MAP, DEFAULT_HIHAT, zoneById } = window.DrumKit;
   const KEY = 'drumcoach.kitmap.v1';
   const HIHAT_AUTO = 'hihat_auto'; // same note for open and closed: decide by pedal position
 
@@ -11,7 +11,7 @@
       version: 1,
       calibrated: false,
       notes: Object.fromEntries(Object.entries(DEFAULT_MAP).map(([n, z]) => [String(n), z])),
-      hihat: { cc: 4, closedValue: 127, openValue: 0, openThreshold: 0.5 },
+      hihat: Object.assign({}, DEFAULT_HIHAT),
       savedAt: null,
     };
   }

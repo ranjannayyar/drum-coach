@@ -12,7 +12,7 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 
 | # | Slice | What you can test on the kit | Status |
 |---|-------|------------------------------|--------|
-| 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ built, awaiting kit test |
+| 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ tested on the MPS-850 |
 | 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data | Record a take and replay it | |
 | 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline | Rush on purpose and see it flagged | |
 | 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | |
@@ -59,7 +59,7 @@ If something's off, **Calibrate → Save kit map to file** and share the JSON. I
 Plain HTML/CSS/JavaScript, no build step and no dependencies.
 
 - `js/midi.js` — Web MIDI wrapper: note-on → `hit`, control change → `cc`, poly aftertouch → `aftertouch` (cymbal chokes).
-- `js/kit.js` — the zones you can hit (kick, snare head/rim, hi-hat closed/open/pedal, toms, crashes, ride/bell) and the on-screen layout. A General MIDI starting map is used until you calibrate.
+- `js/kit.js` — the zones you can hit (kick, snare head/rim, hi-hat closed/open/pedal, toms, crashes, ride/bell) and the on-screen layout. Until you calibrate, the built-in MPS-850 preset (`presets/mps850.json`, from Ranjan's kit) is used.
 - `js/kitmap.js` — the saved note → zone map and hi-hat pedal range (in `localStorage`). If the kit sends the same note for open and closed hi-hat, it's mapped to "hi-hat (by pedal)" and resolved using the CC4 position at the moment of the hit.
 - `js/calibration.js` — the step-by-step calibration wizard.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
