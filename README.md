@@ -1,0 +1,64 @@
+# Drum Coach
+
+A personal AI drum coach for an electronic kit (built and tested on a **Millenium MPS-850**).
+It runs locally in Google Chrome on a Mac, reads the kit over USB MIDI, and will grow slice by slice
+into a coach that listens to what you play and helps you broaden your styles, starting with
+syncopated hi-hat patterns.
+
+**Principle:** code does all the measuring (timing, velocity, which pad, hi-hat openness).
+The AI only explains, suggests what to practise next, and writes new grooves as structured data that the code plays back.
+
+## Roadmap
+
+| # | Slice | What you can test on the kit | Status |
+|---|-------|------------------------------|--------|
+| 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ built, awaiting kit test |
+| 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data | Record a take and replay it | |
+| 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline | Rush on purpose and see it flagged | |
+| 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | |
+| 5 | **AI coach v1** — send the take's stats to the model, get feedback plus a next exercise | Is the advice useful? | |
+| 6 | **AI creates grooves** — the coach writes variations/fills, you play them, the app compares | Full loop works | |
+| 7 | **Memory and progress** — takes and goals saved between sessions so the coach knows your history | Coach refers back to earlier sessions | |
+| 8 | **Later** — pattern detection, voice, notation, multi-user | | |
+
+## Run it on a Mac
+
+You need **Google Chrome** (Safari has no Web MIDI).
+
+1. Plug the MPS-850 module into the Mac with USB and switch it on.
+2. Get the code: on the repo's GitHub page click **Code → Download ZIP**, then double-click the ZIP to unzip it.
+   (Or `git clone` it if you prefer.)
+3. In the unzipped folder, **double-click `start.command`**. Chrome opens at `http://localhost:8765`.
+   - If macOS says it's from an unidentified developer: right-click `start.command` → **Open** → **Open**.
+   - If macOS offers to install "command line developer tools", click Install, then double-click `start.command` again.
+   - Leave the Terminal window open while you play; close it to stop the app.
+4. Chrome asks to **use your MIDI devices** — click **Allow**.
+5. The first time, the app opens on **Calibrate**. Click **Start calibration** and follow the prompts (about 2 minutes).
+   Your calibration is remembered in Chrome. You can also save it to a file.
+6. Switch to **Live** and play. Every pad should light up, and the hi-hat bar should follow your foot.
+
+Manual alternative to step 3: open Terminal, `cd` into the folder, run `python3 -m http.server 8765`, then open `http://localhost:8765` in Chrome.
+
+No kit handy? The Live tab has a keyboard test mode (X = kick, S = snare, H/O = hi-hat closed/open, ↑/↓ = hi-hat pedal, …).
+
+## What to check in the Slice 1 test
+
+- [ ] The status line says **Connected: …** with the MPS-850's name.
+- [ ] Calibration captures a note on every pad (if a stray note from another pad appears, click it to remove it).
+- [ ] After saving, each pad lights the right piece in **Live**, with brightness following how hard you hit.
+- [ ] The hi-hat meter goes to 0% with the pedal down and 100% with it up.
+- [ ] Hitting the hi-hat closed vs. open shows "closed" / "open" correctly; pedal chicks show as "pedal".
+- [ ] Snare rim and ride bell are recognised separately.
+- [ ] No "Notes the app doesn't recognise" warning while playing normally.
+
+If something's off, **Calibrate → Save kit map to file** and share the JSON. It shows exactly what the kit sends.
+
+## How it works
+
+Plain HTML/CSS/JavaScript, no build step and no dependencies.
+
+- `js/midi.js` — Web MIDI wrapper: note-on → `hit`, control change → `cc`, poly aftertouch → `aftertouch` (cymbal chokes).
+- `js/kit.js` — the zones you can hit (kick, snare head/rim, hi-hat closed/open/pedal, toms, crashes, ride/bell) and the on-screen layout. A General MIDI starting map is used until you calibrate.
+- `js/kitmap.js` — the saved note → zone map and hi-hat pedal range (in `localStorage`). If the kit sends the same note for open and closed hi-hat, it's mapped to "hi-hat (by pedal)" and resolved using the CC4 position at the moment of the hit.
+- `js/calibration.js` — the step-by-step calibration wizard.
+- `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
