@@ -24,7 +24,12 @@
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1 && parsed.notes && parsed.hihat) return parsed;
+        if (parsed && parsed.version === 1 && parsed.notes && parsed.hihat) {
+          // Notes the built-in MPS-850 preset knows but this saved map doesn't
+          // (e.g. the hi-hat edge, note 22) are filled in from the preset.
+          Object.entries(DEFAULT_MAP).forEach(([n, z]) => { if (!(String(n) in parsed.notes)) parsed.notes[String(n)] = z; });
+          return parsed;
+        }
       }
     } catch (e) { console.warn('Could not read saved kit map', e); }
     return defaults();
@@ -48,11 +53,11 @@
   }
 
   // Turn a MIDI note into a zone id (or null if unknown).
-  function resolve(note) {
+  // `o` lets a recorded take resolve with the pedal position it was played with.
+  function resolve(note, o = openness()) {
     const z = map.notes[String(note)];
     if (!z) return null;
     if (z === HIHAT_AUTO) {
-      const o = openness();
       return o != null && o >= map.hihat.openThreshold ? 'hh_open' : 'hh_closed';
     }
     return zoneById[z] ? z : null;

@@ -44,7 +44,7 @@
   const DEFAULT_MAP = {
     36: 'kick',
     38: 'snare', 40: 'snare_rim',
-    42: 'hh_closed', 26: 'hihat_auto', 46: 'hihat_auto', 44: 'hh_pedal',
+    42: 'hh_closed', 22: 'hihat_auto', 26: 'hihat_auto', 46: 'hihat_auto', 44: 'hh_pedal', // 22/26 = hi-hat edge
     48: 'tom1', 45: 'tom2', 43: 'tom4',
     49: 'crash1', 55: 'crash1',
     51: 'crash2',

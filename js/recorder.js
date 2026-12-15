@@ -43,7 +43,13 @@
   els.kitVol.addEventListener('input', () => { settings.kitVol = Number(els.kitVol.value); A.setKitVolume(settings.kitVol); saveSettings(); });
 
   // ---------- takes storage ----------
-  function loadTakes() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } }
+  function loadTakes() {
+    let list;
+    try { list = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; }
+    // Hits that weren't recognised when recorded get another chance with the current kit map.
+    list.forEach(t => t.hits.forEach(h => { if (!h.zone) h.zone = KM.resolve(h.note, h.openness == null ? 0 : h.openness); }));
+    return list;
+  }
   let takes = loadTakes();
   function saveTakes() {
     while (takes.length > MAX_TAKES) takes.pop();

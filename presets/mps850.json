@@ -2,6 +2,7 @@
   "version": 1,
   "calibrated": true,
   "notes": {
+    "22": "hihat_auto",
     "26": "hihat_auto",
     "36": "kick",
     "38": "snare",
