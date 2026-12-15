@@ -216,6 +216,7 @@
   }
 
   // ---------- Start ----------
+  if (window.DRUM_COACH_VERSION) document.getElementById('app-version').textContent = `version ${window.DRUM_COACH_VERSION}`;
   renderCalBadge();
   renderHihat();
   showTab(KM.get().calibrated ? 'live' : 'calibrate');

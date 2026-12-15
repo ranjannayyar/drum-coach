@@ -13,4 +13,12 @@ fi
 echo "Starting Drum Coach at http://localhost:$PORT"
 echo "Leave this window open while you play. Close it (or press Ctrl+C) to stop."
 ( sleep 1; open -a "Google Chrome" "http://localhost:$PORT/" ) &
-python3 -m http.server "$PORT" --bind 127.0.0.1
+# Serve with caching off so a plain browser refresh always picks up new versions.
+python3 -c '
+import http.server, sys
+class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+' "$PORT"

@@ -38,6 +38,10 @@ You need **Google Chrome** (Safari has no Web MIDI).
    To fix one pad later, open **Calibrate** and click **Redo** next to that pad: only that pad changes.
 6. Switch to **Live** and play. Every pad should light up, and the hi-hat bar should follow your foot.
 
+### Getting updates
+
+Ranjan's copy lives in `~/Downloads/drum-coach-main`. When a Claude session in the project is connected to the Mac, it copies each new version straight into that folder: just press **Cmd+R** in Chrome. The version number next to the title shows which one is running. (If `start.command` was already running from an older version, close its Terminal window and double-click it again once.)
+
 Manual alternative to step 3: open Terminal, `cd` into the folder, run `python3 -m http.server 8765`, then open `http://localhost:8765` in Chrome.
 
 No kit handy? The Live tab has a keyboard test mode (X = kick, S = snare, H/O = hi-hat closed/open, ↑/↓ = hi-hat pedal, …).
