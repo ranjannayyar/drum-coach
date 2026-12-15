@@ -35,6 +35,7 @@ You need **Google Chrome** (Safari has no Web MIDI).
 4. Chrome asks to **use your MIDI devices** — click **Allow**.
 5. The first time, the app opens on **Calibrate**. Click **Start calibration** and follow the prompts (about 2 minutes).
    Your calibration is remembered in Chrome. You can also save it to a file.
+   To fix one pad later, open **Calibrate** and click **Redo** next to that pad: only that pad changes.
 6. Switch to **Live** and play. Every pad should light up, and the hi-hat bar should follow your foot.
 
 Manual alternative to step 3: open Terminal, `cd` into the folder, run `python3 -m http.server 8765`, then open `http://localhost:8765` in Chrome.

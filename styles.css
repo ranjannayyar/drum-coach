@@ -77,6 +77,10 @@ code { background: var(--panel); padding: 0 4px; border-radius: 3px; }
 .chip.seen { border-color: var(--warn); color: var(--warn); }
 .cc-reading { font-size: 22px; min-height: 36px; }
 .map-table { max-width: 360px; margin-top: 10px; }
+.cal-sub { margin: 26px 0 2px; font-size: 16px; }
+.pads-table { max-width: 520px; }
+.pads-table td:last-child { text-align: right; }
+tr.changed td { color: var(--accent); }
 .map-tools { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 .file-btn { display: inline-block; }
 @media (max-width: 900px) { .live-grid { grid-template-columns: 1fr; } }

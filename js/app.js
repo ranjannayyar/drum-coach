@@ -127,7 +127,8 @@
   function showTab(name) {
     els.tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
     document.querySelectorAll('.panel').forEach(p => { p.hidden = p.id !== `panel-${name}`; });
-    if (name !== 'calibrate') calibration.reset();
+    // Leaving calibration cancels it; opening it refreshes the overview with the saved map.
+    if (name !== 'calibrate' || !calibration.isActive()) calibration.reset();
   }
   els.tabs.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
   document.addEventListener('click', e => {
@@ -198,11 +199,11 @@
   els.importInput.addEventListener('change', async () => {
     const f = els.importInput.files[0];
     if (!f) return;
-    try { KM.importJSON(await f.text()); renderCalBadge(); unmapped.clear(); renderUnmapped(); alertBox('Kit map loaded.'); }
+    try { KM.importJSON(await f.text()); renderCalBadge(); calibration.reset(); unmapped.clear(); renderUnmapped(); alertBox('Kit map loaded.'); }
     catch (err) { alertBox(err.message, true); }
     els.importInput.value = '';
   });
-  els.resetBtn.addEventListener('click', () => { KM.reset(); renderCalBadge(); alertBox('Calibration cleared. Using the generic map.'); });
+  els.resetBtn.addEventListener('click', () => { KM.reset(); renderCalBadge(); calibration.reset(); alertBox('Calibration cleared. Using the generic map.'); });
   els.clearLogBtn.addEventListener('click', () => {
     els.log.innerHTML = ''; firstHitTime = null; hitCount = 0; els.hitCount.textContent = '0';
     unmapped.clear(); renderUnmapped();
