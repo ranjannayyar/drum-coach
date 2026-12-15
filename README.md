@@ -13,7 +13,7 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 | # | Slice | What you can test on the kit | Status |
 |---|-------|------------------------------|--------|
 | 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ tested on the MPS-850 |
-| 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data | Record a take and replay it | |
+| 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data, played back with synthesised drum sounds on a grid | Record a take and replay it | ✅ built, awaiting kit test |
 | 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline | Rush on purpose and see it flagged | |
 | 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | |
 | 5 | **AI coach v1** — send the take's stats to the model, get feedback plus a next exercise | Is the advice useful? | |
@@ -54,6 +54,15 @@ No kit handy? The Live tab has a keyboard test mode (X = kick, S = snare, H/O = 
 
 If something's off, **Calibrate → Save kit map to file** and share the JSON. It shows exactly what the kit sends.
 
+## What to check in the Slice 2 test
+
+- [ ] On **Record**, set a tempo, press **● Record** (or the space bar), hear a 1-bar count-in, then play a simple groove for a few bars and press **■ Stop**.
+- [ ] The take appears in the list and on the grid; beats you played on the click sit on the grid lines.
+- [ ] Open hi-hats show as rings, pedal chicks as ×, snare rims as diamonds.
+- [ ] **▶ Play** plays it back with drum sounds (and the click, if ticked) and you recognise what you played.
+- [ ] Takes are still there after closing and reopening the app.
+- [ ] Optional: tick "Play app drum sounds while I play" if you want to hear the app's sounds live from the laptop.
+
 ## How it works
 
 Plain HTML/CSS/JavaScript, no build step and no dependencies.
@@ -63,3 +72,6 @@ Plain HTML/CSS/JavaScript, no build step and no dependencies.
 - `js/kitmap.js` — the saved note → zone map and hi-hat pedal range (in `localStorage`). If the kit sends the same note for open and closed hi-hat, it's mapped to "hi-hat (by pedal)" and resolved using the CC4 position at the moment of the hit.
 - `js/calibration.js` — the step-by-step calibration wizard.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
+- `js/audio.js` — shared Web Audio context, synthesised drum kit (no sample files) and the click.
+- `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
+- `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

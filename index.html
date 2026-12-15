@@ -9,7 +9,7 @@
 </head>
 <body>
   <header>
-    <h1>Drum Coach <span class="slice">slice 1 · hear the kit</span></h1>
+    <h1>Drum Coach <span class="slice">slice 2 · record a take</span></h1>
     <div class="header-right">
       <span id="cal-badge" class="badge">…</span>
       <select id="input-select" title="Which MIDI input to listen to"><option value="all">All MIDI inputs</option></select>
@@ -20,6 +20,7 @@
 
   <nav class="tabs">
     <button data-tab="live">Live</button>
+    <button data-tab="record">Record</button>
     <button data-tab="calibrate">Calibrate</button>
   </nav>
 
@@ -54,6 +55,37 @@
       </p>
     </section>
 
+    <section id="panel-record" class="panel" hidden>
+      <div class="rec-controls">
+        <div class="rec-main">
+          <button id="rec-btn" class="rec-btn">● Record</button>
+          <div>
+            <div id="beat-dots" class="beat-dots"></div>
+            <div id="rec-status" class="muted small">Set a tempo, press Record (or the space bar), and play after the count-in.</div>
+          </div>
+        </div>
+        <div class="rec-settings">
+          <label class="bpm">Tempo <input id="bpm" type="number" min="30" max="260"> BPM
+            <input id="bpm-range" type="range" min="40" max="220"></label>
+          <label><input id="count-in" type="checkbox"> 1-bar count-in</label>
+          <label><input id="click-on" type="checkbox"> Click</label>
+          <label>Click volume <input id="click-vol" type="range" min="0" max="1" step="0.05"></label>
+          <label>Drum volume <input id="kit-vol" type="range" min="0" max="1" step="0.05"></label>
+          <label title="Plays the app's drum sounds from the laptop as you hit. Leave off if you already hear the module in headphones."><input id="monitor" type="checkbox"> Play app drum sounds while I play</label>
+        </div>
+      </div>
+      <h3 id="take-title" class="take-title"></h3>
+      <div id="timeline-scroll" class="timeline-scroll"><canvas id="timeline"></canvas></div>
+      <p class="muted small legend">● hit (bigger = louder) · ○ open hi-hat · × hi-hat pedal · ◆ snare rim / ride bell. Each bar shows 4 beats split into 16ths.</p>
+      <h3>Takes</h3>
+      <div class="log-wrap takes-wrap">
+        <table id="takes">
+          <thead><tr><th>Recorded</th><th>BPM</th><th>Bars</th><th>Hits</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="panel-calibrate" class="panel" hidden>
       <div id="calibration"></div>
       <div class="map-tools">
@@ -67,7 +99,10 @@
   <script src="js/kit.js"></script>
   <script src="js/midi.js"></script>
   <script src="js/kitmap.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/timeline.js"></script>
   <script src="js/calibration.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/recorder.js"></script>
 </body>
 </html>

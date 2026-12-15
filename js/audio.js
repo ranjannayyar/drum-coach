@@ -1,0 +1,135 @@
+// Shared AudioContext, a synthesised drum kit, and the click.
+// Sounds are generated with Web Audio (no sample files): good enough to
+// recognise a groove. Real samples can replace them later.
+(function () {
+  'use strict';
+
+  let ctx = null;
+  let master = null;
+  let noise = null;
+  let kitGain = null;
+  let clickGain = null;
+  let openHat = null; // the ringing open hi-hat, so a closed hit can choke it
+
+  function get() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      kitGain = ctx.createGain(); kitGain.gain.value = 0.8; kitGain.connect(master);
+      clickGain = ctx.createGain(); clickGain.gain.value = 0.6; clickGain.connect(master);
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return ctx;
+  }
+
+  async function resume() { const c = get(); if (c.state !== 'running') await c.resume(); return c; }
+
+  // performance.now() time at which audio scheduled for `audioTime` is actually heard.
+  function heardAt(audioTime) {
+    const c = get();
+    const ts = c.getOutputTimestamp ? c.getOutputTimestamp() : null;
+    if (ts && ts.performanceTime > 0) return ts.performanceTime + (audioTime - ts.contextTime) * 1000;
+    return performance.now() + (audioTime - c.currentTime) * 1000 + (c.outputLatency || c.baseLatency || 0) * 1000;
+  }
+  // Inverse: the audio-clock time that will be heard at performance time `perf`.
+  function audioTimeFor(perf) { return get().currentTime + (perf - heardAt(get().currentTime)) / 1000; }
+
+  // ---------- building blocks ----------
+  function env(t, peak, decay, attack = 0.001) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    return g;
+  }
+  function noiseSrc(t, dur) {
+    const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true;
+    s.start(t); s.stop(t + dur + 0.05); return s;
+  }
+  function filter(type, freq, q = 0.7) { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; }
+  function chain(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes[nodes.length - 1]; }
+
+  // Six detuned square waves: the classic analogue "metal" for cymbals.
+  function metal(t, dur, base) {
+    const out = ctx.createGain(); out.gain.value = 0.25;
+    [2, 3, 4.16, 5.43, 6.79, 8.21].forEach(r => {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = base * r;
+      o.connect(out); o.start(t); o.stop(t + dur + 0.05);
+    });
+    return out;
+  }
+
+  const TOM_PITCH = { tom1: 230, tom2: 180, tom3: 145, tom4: 105 };
+
+  // ---------- the kit ----------
+  function play(zone, velocity = 100, when = 0, openness = 0, dest = null) {
+    const c = get();
+    const t = Math.max(when || 0, c.currentTime);
+    const v = Math.pow(Math.max(1, velocity) / 127, 1.4);
+    const out = dest || kitGain;
+
+    if (zone === 'kick') {
+      const o = c.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.13);
+      chain(o, env(t, 1.0 * v, 0.42), out); o.start(t); o.stop(t + 0.5);
+      chain(noiseSrc(t, 0.02), filter('highpass', 1500), env(t, 0.25 * v, 0.015), out);
+    } else if (zone === 'snare') {
+      chain(noiseSrc(t, 0.25), filter('highpass', 1200), env(t, 0.7 * v, 0.2), out);
+      const o = c.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.08);
+      chain(o, env(t, 0.6 * v, 0.1), out); o.start(t); o.stop(t + 0.2);
+    } else if (zone === 'snare_rim') {
+      chain(noiseSrc(t, 0.08), filter('bandpass', 2600, 2), env(t, 0.9 * v, 0.06), out);
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = 480;
+      chain(o, env(t, 0.6 * v, 0.05), out); o.start(t); o.stop(t + 0.1);
+    } else if (TOM_PITCH[zone]) {
+      const f = TOM_PITCH[zone];
+      const o = c.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12);
+      const decay = 0.3 + (230 - f) / 400;
+      chain(o, env(t, 0.9 * v, decay), out); o.start(t); o.stop(t + decay + 0.1);
+      chain(noiseSrc(t, 0.05), filter('lowpass', 3000), env(t, 0.15 * v, 0.04), out);
+    } else if (zone === 'hh_closed' || zone === 'hh_open' || zone === 'hh_pedal') {
+      // Any new hi-hat sound chokes a ringing open hi-hat.
+      if (openHat) { openHat.gain.cancelScheduledValues(t); openHat.gain.setTargetAtTime(0.0001, t, 0.01); openHat = null; }
+      const open = zone === 'hh_open';
+      const decay = zone === 'hh_pedal' ? 0.04 : open ? 0.18 + 0.5 * Math.max(0.3, openness || 1) : 0.05;
+      const peak = (zone === 'hh_pedal' ? 0.35 : 0.6) * v;
+      const g = env(t, peak, decay);
+      chain(metal(t, decay + 0.05, 40), filter('bandpass', 10000, 1), filter('highpass', 7000), g, out);
+      if (open) openHat = g;
+    } else if (zone === 'crash1' || zone === 'crash2') {
+      const dur = 1.6;
+      const base = zone === 'crash1' ? 42 : 47;
+      chain(metal(t, dur, base), filter('highpass', 4500), env(t, 0.55 * v, dur), out);
+      chain(noiseSrc(t, dur), filter('highpass', 5000), env(t, 0.35 * v, dur * 0.8), out);
+    } else if (zone === 'ride') {
+      chain(metal(t, 0.9, 52), filter('bandpass', 7000, 1.2), env(t, 0.45 * v, 0.8), out);
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 3200;
+      chain(o, env(t, 0.06 * v, 0.6), out); o.start(t); o.stop(t + 0.7);
+    } else if (zone === 'ride_bell') {
+      [780, 1170, 1640].forEach((f, i) => {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+        chain(o, env(t, (0.35 - i * 0.08) * v, 0.9), out); o.start(t); o.stop(t + 1);
+      });
+    }
+  }
+
+  function click(when, accent, dest = null) {
+    const c = get();
+    const o = c.createOscillator(); o.type = 'square';
+    o.frequency.value = accent ? 1760 : 1180;
+    chain(o, filter('lowpass', 4000), env(when, accent ? 0.5 : 0.3, 0.03), dest || clickGain);
+    o.start(when); o.stop(when + 0.06);
+  }
+
+  window.DrumAudio = {
+    get, resume, heardAt, audioTimeFor, play, click,
+    // A disposable bus for scheduled playback: disconnect() it to silence everything queued on it.
+    bus(kind) { get(); const b = ctx.createGain(); b.connect(kind === 'click' ? clickGain : kitGain); return b; },
+    setKitVolume(x) { get(); kitGain.gain.value = x; },
+    setClickVolume(x) { get(); clickGain.gain.value = x; },
+  };
+})();

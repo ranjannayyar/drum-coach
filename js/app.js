@@ -112,8 +112,8 @@
 
   function renderCalBadge() {
     const m = KM.get();
-    els.calBadge.textContent = m.calibrated ? 'Calibrated' : 'Not calibrated';
-    els.calBadge.className = `badge ${m.calibrated ? 'ok' : 'warn'}`;
+    els.calBadge.textContent = m.calibrated ? 'Calibrated' : 'MPS-850 preset';
+    els.calBadge.className = 'badge ok';
   }
 
   // Route every MIDI event: calibration gets it while active, live view always.
@@ -129,6 +129,7 @@
     document.querySelectorAll('.panel').forEach(p => { p.hidden = p.id !== `panel-${name}`; });
     // Leaving calibration cancels it; opening it refreshes the overview with the saved map.
     if (name !== 'calibrate' || !calibration.isActive()) calibration.reset();
+    if (name === 'record' && window.DrumRecorder) window.DrumRecorder.onShow();
   }
   els.tabs.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
   document.addEventListener('click', e => {
