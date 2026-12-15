@@ -51,21 +51,30 @@
     }
 
     // Build the final map from all step captures, in step order.
+    // Build the final map from all step captures.
+    // A note heard on several pads (e.g. a rimshot also triggers the snare head
+    // note, or crosstalk) goes to the pad where it made up the biggest share of
+    // that step's hits; ties go to the earlier step. The one exception is the
+    // hi-hat: one note heard both closed and open becomes "decide by pedal".
     function compute() {
-      const notes = {};
-      const conflicts = [];
+      const candidates = {}; // note -> [{ zone, share, i }]
       steps.forEach((step, i) => {
         if (step.kind !== 'note') return;
-        captures[i].forEach((_, note) => {
-          const key = String(note);
-          const prev = notes[key];
-          if (prev && prev !== step.id) {
-            const hh = new Set(['hh_closed', 'hh_open', KM.HIHAT_AUTO]);
-            if (hh.has(prev) && hh.has(step.id)) { notes[key] = KM.HIHAT_AUTO; return; }
-            conflicts.push({ note, was: prev, now: step.id });
-          }
-          notes[key] = step.id;
+        let total = 0;
+        captures[i].forEach(c => { total += c.count; });
+        captures[i].forEach((c, note) => {
+          (candidates[note] = candidates[note] || []).push({ zone: step.id, share: c.count / total, i });
         });
+      });
+      const notes = {};
+      const conflicts = [];
+      Object.entries(candidates).forEach(([note, list]) => {
+        const zones = new Set(list.map(c => c.zone));
+        if (zones.size === 1) { notes[note] = list[0].zone; return; }
+        if (zones.size === 2 && zones.has('hh_closed') && zones.has('hh_open')) { notes[note] = KM.HIHAT_AUTO; return; }
+        const best = list.slice().sort((a, b) => (b.share - a.share) || (a.i - b.i))[0];
+        notes[note] = best.zone;
+        conflicts.push({ note, zones: Array.from(zones), kept: best.zone });
       });
       const closed = ccReadings[steps.indexOf(PEDAL_CLOSED)];
       const open = ccReadings[steps.indexOf(PEDAL_OPEN)];
@@ -112,7 +121,7 @@
         root.innerHTML = `
           <div class="cal-card">
             <h2>Check and save</h2>
-            ${conflicts.length ? `<p class="warn">Some notes were heard on more than one pad. The later pad wins: ${conflicts.map(c => `note ${c.note} (${esc(label(c.was))} → ${esc(label(c.now))})`).join(', ')}. If that looks wrong, go back and remove the stray note.</p>` : ''}
+            ${conflicts.length ? `<p class="warn">Some notes were heard on more than one pad, so each was given to the pad that sent it most: ${conflicts.map(c => `note ${c.note} → ${esc(label(c.kept))} (also heard on ${c.zones.filter(z => z !== c.kept).map(z => esc(label(z))).join(', ')})`).join('; ')}. If that looks wrong, go back and remove the stray note.</p>` : ''}
             ${missing.length ? `<p class="warn">Nothing captured for: ${missing.map(z => esc(z.label)).join(', ')}.</p>` : ''}
             <table class="map-table"><thead><tr><th>MIDI note</th><th>Pad</th></tr></thead><tbody>${rows || '<tr><td colspan="2">No notes captured.</td></tr>'}</tbody></table>
             <p>Hi-hat pedal: CC${hihat.cc}, closed = ${hihat.closedValue}, open = ${hihat.openValue}</p>
@@ -125,8 +134,11 @@
         const s = steps[idx];
         let body;
         if (s.kind === 'note') {
-          const chips = Array.from(captures[idx].entries()).map(([note, c]) =>
-            `<button class="chip" data-act="remove" data-note="${note}" title="Click to remove (e.g. crosstalk from another pad)">note ${note} · ${c.count} hit${c.count > 1 ? 's' : ''} · max vel ${c.maxVel} ✕</button>`).join('');
+          const earlier = note => steps.slice(0, idx).filter((st, j) => st.kind === 'note' && captures[j].has(note)).map(st => st.label);
+          const chips = Array.from(captures[idx].entries()).map(([note, c]) => {
+            const seen = earlier(note);
+            return `<button class="chip${seen.length ? ' seen' : ''}" data-act="remove" data-note="${note}" title="Click to remove (e.g. crosstalk from another pad)">note ${note} · ${c.count} hit${c.count > 1 ? 's' : ''} · max vel ${c.maxVel}${seen.length ? ` · also on ${esc(seen.join(', '))}` : ''} ✕</button>`;
+          }).join('');
           body = `<div class="chips">${chips || '<span class="muted">Waiting for hits…</span>'}</div>
                   <p class="muted small">Every note heard is listed. If a stray note shows up from another pad (crosstalk), click it to remove it.</p>`;
         } else {
