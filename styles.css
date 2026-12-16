@@ -112,3 +112,32 @@ tr.changed td { color: var(--accent); }
 .sc-head h3 { margin: 0; font-size: 15px; }
 .sc-head label { display: inline-flex; gap: 6px; align-items: center; }
 .sc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Timing report */
+.report { margin: 8px 0 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.report-head { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.report-head h3 { margin: 0; font-size: 16px; }
+.report-head label { display: inline-flex; gap: 6px; align-items: center; }
+.key { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); margin-left: 4px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 8px; }
+.tile { background: #14181d; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.tile-label { font-size: 12px; color: var(--muted); }
+.tile-value { font-size: 24px; font-weight: 700; margin: 2px 0; }
+.tile-sub { font-size: 12px; min-height: 14px; }
+.summary { margin: 8px 0; padding-left: 20px; }
+.summary li { margin: 3px 0; }
+.report-block { margin-top: 16px; }
+.report-block h4 { margin: 0 0 6px; font-size: 14px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.legend-row { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
+.chart-wrap { position: relative; }
+#offset-chart { display: block; border: 1px solid var(--line); border-radius: 8px; }
+.chart-tip { position: absolute; pointer-events: none; background: #0c0f12; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; z-index: 5; }
+.flagged { margin: 0; padding-left: 20px; font-size: 14px; }
+.accents { display: flex; gap: 14px; align-items: flex-end; }
+.accent { text-align: center; width: 54px; }
+.accent-bar { height: 70px; width: 22px; margin: 0 auto; background: #14181d; border: 1px solid var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+.accent-bar div { position: absolute; bottom: 0; left: 0; right: 0; background: #338ced; border-radius: 4px 4px 0 0; }
+.accent-val { font-weight: 600; font-size: 13px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } }

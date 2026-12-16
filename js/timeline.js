@@ -11,6 +11,21 @@
     let take = null;      // { bpm, beatsPerBar, bars, hits:[{t, zone, velocity, openness}] }
     let playhead = null;  // ms from take start, or null
     let lanes = LANE_ORDER;
+    let dots = [];
+    const tip = document.createElement('div');
+    tip.className = 'chart-tip'; tip.hidden = true;
+    scroller.style.position = 'relative'; scroller.appendChild(tip);
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      let best = null, bd = 10;
+      dots.forEach(d => { const dd = Math.hypot(d.x - mx, d.y - my); if (dd < bd) { bd = dd; best = d; } });
+      const info = best && window.DrumReport && window.DrumReport.infoFor(best.h);
+      if (!info) { tip.hidden = true; return; }
+      tip.hidden = false; tip.textContent = `${(zoneById[best.h.zone] || {}).label || ''} · ${info}`;
+      tip.style.left = `${best.x + 12}px`; tip.style.top = `${best.y - 10}px`;
+    });
+    canvas.addEventListener('mouseleave', () => { tip.hidden = true; });
 
     function setLanes(usedPieces) {
       lanes = LANE_ORDER.filter(p => usedPieces.has(p));
@@ -52,7 +67,9 @@
         }
       }
 
-      // Hits
+      // Hits (coloured by timing when the report asks for it)
+      const colourFn = window.DrumReport && window.DrumReport.colourFor;
+      dots = [];
       take.hits.forEach(h => {
         const zone = zoneById[h.zone];
         if (!zone) return;
@@ -61,7 +78,8 @@
         const x = xFor(h.t), y = TOP + lane * LANE_H + LANE_H / 2;
         const r = 3 + 6 * (h.velocity / 127);
         const played = playhead != null && h.t <= playhead;
-        const col = played ? '#ffffff' : '#ffb020';
+        const col = played ? '#ffffff' : (colourFn && colourFn(h)) || '#ffb020';
+        dots.push({ x, y, h });
         g.globalAlpha = 0.45 + 0.55 * (h.velocity / 127);
         g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 2;
         if (h.zone === 'hh_open') { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); }

@@ -15,6 +15,7 @@
     bpm: $('#bpm'), bpmRange: $('#bpm-range'), countIn: $('#count-in'), click: $('#click-on'),
     clickVol: $('#click-vol'), kitVol: $('#kit-vol'), monitor: $('#monitor'),
     recBtn: $('#rec-btn'), recStatus: $('#rec-status'), beatDots: $('#beat-dots'),
+    latency: $('#latency-ms'), latencyBtn: $('#latency-btn'),
     canvas: $('#timeline'), scroller: $('#timeline-scroll'), takes: $('#takes tbody'), takeTitle: $('#take-title'),
   };
 
@@ -22,12 +23,13 @@
 
   // ---------- settings ----------
   const SETTINGS = 'drumcoach.recsettings.v1';
-  const settings = Object.assign({ bpm: 90, countIn: true, click: true, clickVol: 0.6, kitVol: 0.8, monitor: false },
+  const settings = Object.assign({ bpm: 90, countIn: true, click: true, clickVol: 0.6, kitVol: 0.8, monitor: false, latencyMs: 0 },
     JSON.parse(localStorage.getItem(SETTINGS) || '{}'));
   function saveSettings() { localStorage.setItem(SETTINGS, JSON.stringify(settings)); }
   function applySettings() {
     els.bpm.value = els.bpmRange.value = settings.bpm;
     els.countIn.checked = settings.countIn; els.click.checked = settings.click;
+    els.latency.value = settings.latencyMs;
     els.clickVol.value = settings.clickVol; els.kitVol.value = settings.kitVol; els.monitor.checked = settings.monitor;
   }
   function setBpm(v) {
@@ -36,6 +38,10 @@
   }
   els.bpm.addEventListener('change', () => setBpm(els.bpm.value));
   els.bpmRange.addEventListener('input', () => setBpm(els.bpmRange.value));
+  els.latency.addEventListener('change', () => {
+    settings.latencyMs = Math.max(-50, Math.min(250, Math.round(Number(els.latency.value) || 0)));
+    els.latency.value = settings.latencyMs; saveSettings(); showTake(selected);
+  });
   els.countIn.addEventListener('change', () => { settings.countIn = els.countIn.checked; saveSettings(); });
   els.click.addEventListener('change', () => { settings.click = els.click.checked; saveSettings(); });
   els.monitor.addEventListener('change', () => { settings.monitor = els.monitor.checked; saveSettings(); });
@@ -77,16 +83,16 @@
   }
 
   // ---------- recording ----------
-  async function startRecording() {
+  async function startRecording(check = false) {
     stopPlayback();
     const ctx = await A.resume();
     A.setClickVolume(settings.clickVol); A.setKitVolume(settings.kitVol);
-    const bpm = settings.bpm, beatSec = 60 / bpm;
-    const countInBeats = settings.countIn ? BEATS_PER_BAR : 0;
+    const bpm = check ? 100 : settings.bpm, beatSec = 60 / bpm;
+    const countInBeats = check || settings.countIn ? BEATS_PER_BAR : 0;
     const startAudio = ctx.currentTime + 0.25;
     const zeroAudio = startAudio + countInBeats * beatSec;
     rec = {
-      bpm, countInBeats, startAudio, zeroAudio, beatSec,
+      bpm, countInBeats, startAudio, zeroAudio, beatSec, check, latencyMs: settings.latencyMs,
       zeroPerf: A.heardAt(zeroAudio),
       nextBeat: 0, hits: [], cc: [], clickBus: A.bus('click'),
       take: { bpm, beatsPerBar: BEATS_PER_BAR, bars: 1, hits: [] },
@@ -96,7 +102,7 @@
     scheduleClicks();
     mode = 'recording';
     els.recBtn.textContent = '■ Stop'; els.recBtn.classList.add('recording');
-    els.takeTitle.textContent = 'Recording…';
+    els.takeTitle.textContent = check ? 'Latency check: hit the snare exactly on every click for 4 bars' : 'Recording…';
     timeline.show(rec.take, usedPieces());
     loop();
   }
@@ -105,7 +111,8 @@
     const ctx = A.get();
     while (rec.startAudio + rec.nextBeat * rec.beatSec < ctx.currentTime + 0.15) {
       const t = rec.startAudio + rec.nextBeat * rec.beatSec;
-      if (settings.click || rec.nextBeat < rec.countInBeats) A.click(t, rec.nextBeat % BEATS_PER_BAR === 0, rec.clickBus);
+      if (rec.check && rec.nextBeat >= rec.countInBeats + 4 * BEATS_PER_BAR) { setTimeout(() => mode === 'recording' && stopRecording(), 400); break; }
+      if (settings.click || rec.check || rec.nextBeat < rec.countInBeats) A.click(t, rec.nextBeat % BEATS_PER_BAR === 0, rec.clickBus);
       rec.nextBeat++;
     }
   }
@@ -118,6 +125,7 @@
     mode = 'idle';
     els.recBtn.textContent = '● Record'; els.recBtn.classList.remove('recording');
     renderBeatDots(-1);
+    if (rec.check) { finishLatencyCheck(); return; }
     const hits = rec.hits.filter(h => h.t > -rec.beatSec * 1000); // keep pickups in the last count-in beat
     if (!hits.length) {
       els.recStatus.textContent = 'Nothing was played, so no take was saved.';
@@ -127,7 +135,7 @@
     const take = {
       id: String(Date.now()),
       createdAt: new Date().toISOString(),
-      bpm: rec.bpm, beatsPerBar: BEATS_PER_BAR, countInBeats: rec.countInBeats,
+      bpm: rec.bpm, beatsPerBar: BEATS_PER_BAR, countInBeats: rec.countInBeats, latencyMs: rec.latencyMs,
       bars: Math.max(1, Math.ceil((lastT - 1) / barMs(rec.bpm))),
       hits, cc: rec.cc,
     };
@@ -135,6 +143,25 @@
     rec = null;
     els.recStatus.textContent = `Saved: ${take.bars} bar${take.bars > 1 ? 's' : ''}, ${hits.length} hits at ${take.bpm} BPM. Press Play to hear it.`;
     showTake(take);
+  }
+
+  // Latency check: you hit along with the click; the typical delay between the
+  // click and your hits is the laptop's audio + MIDI latency, which reports then subtract.
+  function finishLatencyCheck() {
+    const beatMs = rec.beatSec * 1000;
+    const offs = rec.hits.filter(h => h.t > -beatMs / 2).map(h => h.t - Math.round(h.t / beatMs) * beatMs);
+    rec = null;
+    if (offs.length < 8) {
+      els.recStatus.textContent = `Only ${offs.length} hits heard. Run the latency check again and hit along with every click.`;
+      showTake(selected); return;
+    }
+    const sorted = offs.slice().sort((a, b) => a - b);
+    const med = sorted[sorted.length >> 1];
+    const spread = sorted[Math.floor(sorted.length * 0.8)] - sorted[Math.floor(sorted.length * 0.2)];
+    settings.latencyMs = Math.max(-50, Math.min(250, Math.round(med)));
+    els.latency.value = settings.latencyMs; saveSettings();
+    els.recStatus.textContent = `Latency measured: ${settings.latencyMs} ms (from ${offs.length} hits${spread > 40 ? '; your hits were spread out, so you may want to run it again' : ''}). Timing reports now subtract it.`;
+    showTake(selected);
   }
 
   function onMidi(ev) {
@@ -208,8 +235,12 @@
   }
 
   // ---------- takes list ----------
+  // Latency is a property of this laptop setup, so reports always use the current measurement.
+  function latencyFor() { return settings.latencyMs; }
+
   function showTake(take) {
     selected = take;
+    if (window.DrumReport) window.DrumReport.show(take, latencyFor(take));
     if (take) {
       els.takeTitle.textContent = `Take from ${new Date(take.createdAt).toLocaleString()} · ${take.bpm} BPM`;
       timeline.show(take, usedPieces(take));
@@ -258,6 +289,8 @@
   });
 
   els.recBtn.addEventListener('click', () => { mode === 'recording' ? stopRecording() : startRecording(); });
+  els.latencyBtn.addEventListener('click', () => { if (mode !== 'recording') startRecording(true); });
+  if (window.DrumReport) window.DrumReport.onColours(() => timeline.redraw());
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.target.matches('input, select, textarea, button')) return;
     if ($('#panel-record').hidden) return;

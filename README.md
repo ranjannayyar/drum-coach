@@ -13,8 +13,8 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 | # | Slice | What you can test on the kit | Status |
 |---|-------|------------------------------|--------|
 | 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ tested on the MPS-850 |
-| 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data, played back with synthesised drum sounds on a grid | Record a take and replay it | ✅ built, awaiting kit test |
-| 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline | Rush on purpose and see it flagged | |
+| 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data, played back with synthesised drum sounds on a grid | Record a take and replay it | ✅ tested on the MPS-850 |
+| 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline; latency check | Rush on purpose and see it flagged | ✅ built, awaiting kit test |
 | 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | |
 | 5 | **AI coach v1** — send the take's stats to the model, get feedback plus a next exercise | Is the advice useful? | |
 | 6 | **AI creates grooves** — the coach writes variations/fills, you play them, the app compares | Full loop works | |
@@ -68,6 +68,13 @@ If something's off, **Calibrate → Save kit map to file** and share the JSON. I
 - [ ] On **Live → Sound check**, every sound plays and sounds like the right drum.
 - [ ] Optional: tick "Play app drum sounds while I play" if you want to hear the app's sounds live from the laptop.
 
+## What to check in the Slice 3 test
+
+- [ ] On **Record**, click **Check latency** once and hit the snare exactly on each click for 4 bars. A latency value appears (typically 10–60 ms).
+- [ ] Record a take where you deliberately rush, then one where you drag: the report says "early"/"late" accordingly and the grid dots turn blue (early) / red (late).
+- [ ] The per-drum table and the hit-by-hit chart match how the take felt.
+- [ ] For a syncopated hi-hat pattern, "Hi-hat volume by position" shows your accents; switch the grid to 16ths if Auto picked 8ths.
+
 ## How it works
 
 Plain HTML/CSS/JavaScript, no build step and no dependencies.
@@ -79,4 +86,6 @@ Plain HTML/CSS/JavaScript, no build step and no dependencies.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
 - `js/audio.js` — shared Web Audio context, the drum sounds and the click. Playback uses recorded acoustic samples from `samples/` (CC0 *Virtuosity Drums*, soft + hard layer per sound, hi-hat closed/half/open chosen by pedal position), with synthesised sounds as a fallback.
 - `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
+- `js/analysis.js` — timing analysis: nearest grid note (auto-picks 8ths, 16ths or triplets), early/late per hit, push/drag, consistency, tempo drift, velocity evenness, hi-hat accents by position.
+- `js/report.js` — the timing report UI and early/late chart.
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.
