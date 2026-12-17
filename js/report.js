@@ -65,7 +65,9 @@
           <div class="accent-val">${a.vel ? Math.round(a.vel) : '–'}</div><div class="muted small">${esc(a.label)}</div><div class="muted small">${a.n} hit${a.n === 1 ? '' : 's'}</div></div>`).join('')}</div></div>`;
     }
     els.body.innerHTML = `
-      <div class="tiles">
+      ${r.match ? `<p class="groove-line">Play-along: <strong>${esc(current.take.groove.name)}</strong>${current.take.groove.mute.length ? ` · your part: ${esc(current.take.groove.mute.join(', ').replace('hh_pedal', 'hi-hat foot').replace('hihat', 'hi-hat'))}` : ''}</p>` : ''}
+      <div class="tiles${r.match ? ' five' : ''}">
+        ${r.match ? tile('Pattern', pct(r.match.score), `${r.match.matched} of ${r.match.expected} notes played`) : ''}
         ${tile('On time', pct(r.onTime), `hits within ±${AN.ON_TIME_MS} ms`)}
         ${tile('Average', Math.abs(avg) <= 2 ? 'on the click' : `${Math.abs(avg)} ms ${avg < 0 ? 'early' : 'late'}`, avg < -2 ? 'ahead of the beat' : avg > 2 ? 'behind the beat' : '')}
         ${tile('Consistency', `±${Math.round(r.sdOff)} ms`, r.sdOff < 10 ? 'tight' : r.sdOff < 20 ? 'okay' : 'loose')}
@@ -81,6 +83,7 @@
           ${r.pieces.some(p => !PIECE_COLOUR[p.piece]) ? `<span><span class="swatch" style="background:${OTHER}"></span>Other drums</span>` : ''}
           <span class="muted">Shaded band = on time (±${AN.ON_TIME_MS} ms)</span></div>
       </div>
+      ${r.match && r.match.missed.length ? `<div class="report-block"><h4>Missed groove notes</h4><ul class="flagged">${r.match.missed.slice(0, 10).map(m => `<li><strong>${esc(AN_NAME(m.piece))}</strong> · ${esc(m.pos)}</li>`).join('')}${r.match.missed.length > 10 ? `<li class="muted">…and ${r.match.missed.length - 10} more</li>` : ''}</ul></div>` : ''}
       ${flagged ? `<div class="report-block"><h4>Hits furthest off (over ${AN.FLAG_MS} ms)</h4><ul class="flagged">${flagged}</ul></div>` : ''}
       ${accents}`;
     // Move the chart canvas in under its heading.
@@ -150,5 +153,6 @@
     show, colourFor, infoFor,
     onColours(fn) { onColoursChanged = fn; },
     result: () => current && current.result,
+    takeId: () => current && current.take && current.take.id,
   };
 })();

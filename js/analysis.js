@@ -65,6 +65,7 @@
     // Auto grid: the simplest grid that explains what was played. A rushed or
     // dragged 8th note shouldn't be read as a perfectly placed 16th.
     let gridKey = opts.grid && opts.grid !== 'auto' ? opts.grid : null;
+    if (!gridKey && take.groove) gridKey = { 2: '8', 3: '8t', 4: '16', 6: '16t' }[take.groove.def.stepsPerBeat] || null;
     if (!gridKey) {
       const step8 = 60000 / take.bpm / 2;
       const p8 = place(entries, take, '8');
@@ -110,16 +111,78 @@
       });
     }
 
+    const match = take.groove ? matchGroove(take, entries, gridKey) : null;
+
+    const summary = summarise(mean(offs), sd(offs), driftPerBar, take.bpm, bpmPlayed, pieces);
+    if (match) summary.unshift(...match.lines);
     return {
-      grid: gridKey, gridLabel: GRIDS[gridKey].label, latencyMs,
+      grid: gridKey, gridLabel: GRIDS[gridKey].label, latencyMs, match,
       hits, pieces, hatAccents,
       n: hits.length,
       meanOff: mean(offs), sdOff: sd(offs), medianAbs: median(offs.map(Math.abs)),
       onTime: hits.filter(h => Math.abs(h.off) <= ON_TIME_MS).length / hits.length,
       driftPerBar, bpmPlayed,
       flagged: hits.filter(h => Math.abs(h.off) > FLAG_MS).sort((a, b) => Math.abs(b.off) - Math.abs(a.off)),
-      summary: summarise(mean(offs), sd(offs), driftPerBar, take.bpm, bpmPlayed, pieces),
+      summary,
     };
+  }
+
+  // Play-along takes: compare what was played with the groove's notes for your part(s).
+  function matchGroove(take, entries, gridKey) {
+    const gv = take.groove, def = gv.def;
+    const mine = gv.mute && gv.mute.length ? gv.mute : Object.keys(def.tracks);
+    const notMine = new Set(Object.keys(def.tracks).filter(t => !mine.includes(t)));
+    const expected = window.DrumGrooves.events(def, { bpm: take.bpm, loops: gv.loops, mute: notMine });
+    const stepMs = 60000 / take.bpm / def.stepsPerBeat;
+    const myPieces = new Set(expected.map(e => e.piece));
+    const subs = (GRIDS[gridKey] || GRIDS['16']).subs;
+    const posOf = step => {
+      const perBar = def.beatsPerBar * def.stepsPerBeat;
+      const bar = Math.floor(step / perBar) + 1, inBar = step % perBar;
+      const beat = Math.floor(inBar / def.stepsPerBeat) + 1, sub = inBar % def.stepsPerBeat;
+      const label = def.stepsPerBeat === 4 ? ['', 'e', '&', 'a'][sub] : def.stepsPerBeat === 2 ? ['', '&'][sub] : def.stepsPerBeat === 3 ? ['', 'trip', 'let'][sub] : subs[sub];
+      return `bar ${bar}, ${beat}${label ? ' ' + label : ''}`;
+    };
+    const used = new Set();
+    const pairs = [];
+    const missed = [];
+    expected.forEach(e => {
+      let best = null, bd = stepMs / 2;
+      entries.forEach((p, i) => {
+        if (used.has(i) || p.piece !== e.piece) return;
+        const d = Math.abs(p.t - e.t);
+        if (d <= bd) { bd = d; best = i; }
+      });
+      if (best == null) missed.push({ piece: e.piece, pos: posOf(e.step), e });
+      else { used.add(best); pairs.push({ e, p: entries[best] }); }
+    });
+    const extras = entries.filter((p, i) => !used.has(i) && myPieces.has(p.piece))
+      .map(p => ({ piece: p.piece, pos: `bar ${Math.floor(p.t / (stepMs * def.stepsPerBeat * def.beatsPerBar)) + 1}`, p }));
+    const hatPairs = pairs.filter(x => x.e.piece === 'hihat' && x.e.zone !== 'hh_pedal');
+    const opens = hatPairs.filter(x => x.e.openness > 0.5);
+    const openOk = opens.filter(x => x.p.zone === 'hh_open').length;
+    const closed = hatPairs.filter(x => x.e.openness === 0);
+    const closedOk = closed.filter(x => x.p.zone !== 'hh_open').length;
+    let accents = null;
+    const acc = pairs.filter(x => x.e.accent), norm = pairs.filter(x => !x.e.accent && !x.e.ghost && x.e.piece === 'hihat');
+    if (acc.length && norm.length) accents = { accent: mean(acc.map(x => x.p.velocity)), normal: mean(norm.map(x => x.p.velocity)) };
+    const score = expected.length ? pairs.length / expected.length : 0;
+
+    const names = { hihat: 'hi-hat', snare: 'snare', kick: 'kick', ride: 'ride' };
+    const lines = [`You played ${pairs.length} of the groove's ${expected.length} notes (${Math.round(score * 100)}%)${extras.length ? `, plus ${extras.length} extra hit${extras.length > 1 ? 's' : ''}` : ''}.`];
+    if (opens.length) lines.push(`Open hi-hats: ${openOk} of ${opens.length} were played open.${closed.length && closedOk < closed.length ? ` ${closed.length - closedOk} hi-hat notes that should be closed came out open.` : ''}`);
+    else if (closed.length && closedOk < closed.length) lines.push(`${closed.length - closedOk} hi-hat notes that should be closed came out open: keep the pedal down.`);
+    if (accents) {
+      const diff = accents.accent - accents.normal;
+      lines.push(diff >= 15 ? `Accents came through clearly (accented notes about ${Math.round(diff)} velocity louder).`
+        : `Accents weren't clear: accented notes were only ${Math.round(diff)} velocity louder than the rest. Aim for about 25.`);
+    }
+    if (missed.length) {
+      const byPiece = {};
+      missed.forEach(m => { byPiece[m.piece] = (byPiece[m.piece] || 0) + 1; });
+      lines.push(`Missed: ${Object.entries(byPiece).map(([k, n]) => `${n} ${names[k] || k}`).join(', ')}.`);
+    }
+    return { expected: expected.length, matched: pairs.length, score, missed, extras, opens: { expected: opens.length, correct: openOk }, accents, lines, expectedEvents: expected };
   }
 
   function summarise(m, s, drift, bpm, bpmPlayed, pieces) {

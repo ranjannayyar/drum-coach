@@ -9,7 +9,7 @@
 </head>
 <body>
   <header>
-    <h1>Drum Coach <span class="slice">slice 3 · timing report · <span id="app-version"></span></span></h1>
+    <h1>Drum Coach <span class="slice">slice 4 · grooves · <span id="app-version"></span></span></h1>
     <div class="header-right">
       <span id="cal-badge" class="badge">…</span>
       <select id="input-select" title="Which MIDI input to listen to"><option value="all">All MIDI inputs</option></select>
@@ -20,6 +20,7 @@
 
   <nav class="tabs">
     <button data-tab="live">Live</button>
+    <button data-tab="grooves">Grooves</button>
     <button data-tab="record">Record</button>
     <button data-tab="calibrate">Calibrate</button>
   </nav>
@@ -64,6 +65,42 @@
       </p>
     </section>
 
+    <section id="panel-grooves" class="panel" hidden>
+      <div class="grooves-layout">
+        <aside class="glist-wrap">
+          <div id="groove-list"></div>
+          <div class="glist-tools">
+            <label class="small-btn file-btn">Load groove file<input id="groove-import" type="file" accept="application/json,.json" hidden></label>
+          </div>
+          <p id="groove-msg" class="muted small"></p>
+        </aside>
+        <div class="groove-main">
+          <h2 id="groove-title"></h2>
+          <p id="groove-meta" class="muted small"></p>
+          <p id="groove-focus" class="groove-focus"></p>
+          <div id="groove-grid" class="ggrid"></div>
+          <p class="muted small legend">● hit · large = accent · small = ghost note · ○ open hi-hat · ◐ half-open. The top row is how to count it.</p>
+          <div class="groove-controls">
+            <button id="groove-play" class="rec-btn play-btn">▶ Play</button>
+            <label>Tempo <input id="groove-bpm" type="number" min="30" max="260"> BPM</label>
+            <label><input id="groove-click" type="checkbox" checked> Click</label>
+            <button id="groove-export" class="small-btn">Save groove file</button>
+            <button id="groove-delete" class="small-btn" hidden>Remove</button>
+          </div>
+          <div class="groove-practice">
+            <h3>Play along</h3>
+            <p class="muted small">Tick the parts you want to play yourself. They go silent so you fill them in; the rest keeps playing.</p>
+            <div id="groove-parts" class="groove-parts"></div>
+            <div class="groove-controls">
+              <label>Length <select id="groove-loops"><option value="2">2 loops</option><option value="4" selected>4 loops</option><option value="8">8 loops</option></select></label>
+              <button id="groove-record" class="rec-btn">● Play along &amp; record</button>
+            </div>
+            <p class="muted small">You get a 1-bar count-in, then it records and stops by itself. The take opens on the Record tab with a pattern-match score and a timing report.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="panel-record" class="panel" hidden>
       <div class="rec-controls">
         <div class="rec-main">
@@ -87,7 +124,7 @@
       </div>
       <h3 id="take-title" class="take-title"></h3>
       <div id="timeline-scroll" class="timeline-scroll"><canvas id="timeline"></canvas></div>
-      <p class="muted small legend">● hit (bigger = louder) · ○ open hi-hat · × hi-hat pedal · ◆ snare rim / ride bell. Each bar shows 4 beats split into 16ths.</p>
+      <p class="muted small legend">● hit (bigger = louder) · ○ open hi-hat · × hi-hat pedal · ◆ snare rim / ride bell · □ groove note (play-along takes). Each bar shows 4 beats split into 16ths.</p>
       <section id="report" class="report" hidden>
         <div class="report-head">
           <h3>Timing report</h3>
@@ -129,6 +166,8 @@
   <script src="js/report.js"></script>
   <script src="js/calibration.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/grooves.js"></script>
   <script src="js/recorder.js"></script>
+  <script src="js/groovesui.js"></script>
 </body>
 </html>

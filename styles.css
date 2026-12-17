@@ -141,3 +141,41 @@ tr.changed td { color: var(--accent); }
 .accent-bar div { position: absolute; bottom: 0; left: 0; right: 0; background: #338ced; border-radius: 4px 4px 0 0; }
 .accent-val { font-weight: 600; font-size: 13px; }
 @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.groove-line { margin: 10px 0 0; }
+
+/* Grooves */
+.grooves-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+.glist-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; align-self: start; }
+.glist-group { margin-bottom: 10px; }
+.glist-head { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 4px 8px; }
+.glist-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border: none; background: none; padding: 6px 8px; border-radius: 6px; text-align: left; }
+.glist-item:hover { background: #222932; }
+.glist-item.active { background: #2b3440; box-shadow: inset 3px 0 0 var(--accent); }
+.glist-tools { padding: 6px 8px; }
+.groove-main h2 { margin: 0; }
+.groove-focus { font-size: 15px; background: #2a2414; border: 1px solid #5a4a20; border-radius: 8px; padding: 8px 12px; }
+.ggrid { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-x: auto; }
+.ggrid-row { display: grid; align-items: center; min-height: 30px; }
+.ggrid-row.muted .gcell .hit { opacity: .25; }
+.ggrid-row.muted .glabel::after { content: ' (you)'; color: var(--accent); font-size: 11px; }
+.glabel { font-size: 13px; color: var(--muted); }
+.gcount { text-align: center; font-size: 11px; color: var(--muted); }
+.gcount.beat { color: var(--text); font-weight: 700; font-size: 13px; }
+.gcell { height: 26px; display: flex; align-items: center; justify-content: center; border-left: 1px solid #1f252c; }
+.gcell.beat { border-left-color: #4a5563; }
+.gcell.now, .gcount.now { background: rgba(63,185,80,.18); }
+.gcell .hit { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: block; }
+.gcell .hit.accent { width: 17px; height: 17px; }
+.gcell .hit.ghost { width: 7px; height: 7px; opacity: .7; }
+.gcell .hit.open { background: none; border: 2.5px solid var(--accent); }
+.gcell .hit.half { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border: 2px solid var(--accent); }
+.groove-controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.groove-controls input[type=number] { width: 62px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+.play-btn { background: #16301c; border-color: var(--ok); color: #9be9a8; }
+.play-btn.playing { background: var(--ok); color: #071a0b; }
+.groove-practice { margin-top: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.groove-practice h3 { margin: 0 0 4px; font-size: 15px; }
+.groove-parts { display: flex; gap: 16px; flex-wrap: wrap; }
+.groove-parts label { display: inline-flex; gap: 6px; align-items: center; }
+@media (max-width: 900px) { .grooves-layout { grid-template-columns: 1fr; } }

@@ -14,8 +14,8 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 |---|-------|------------------------------|--------|
 | 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ tested on the MPS-850 |
 | 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data, played back with synthesised drum sounds on a grid | Record a take and replay it | ✅ tested on the MPS-850 |
-| 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline; latency check | Rush on purpose and see it flagged | ✅ built, awaiting kit test |
-| 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | |
+| 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline; latency check | Rush on purpose and see it flagged | ✅ tested on the MPS-850 |
+| 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | ✅ built, awaiting kit test |
 | 5 | **AI coach v1** — send the take's stats to the model, get feedback plus a next exercise | Is the advice useful? | |
 | 6 | **AI creates grooves** — the coach writes variations/fills, you play them, the app compares | Full loop works | |
 | 7 | **Memory and progress** — takes and goals saved between sessions so the coach knows your history | Coach refers back to earlier sessions | |
@@ -75,6 +75,24 @@ If something's off, **Calibrate → Save kit map to file** and share the JSON. I
 - [ ] The per-drum table and the hit-by-hit chart match how the take felt.
 - [ ] For a syncopated hi-hat pattern, "Hi-hat volume by position" shows your accents; switch the grid to 16ths if Auto picked 8ths.
 
+## What to check in the Slice 4 test
+
+- [ ] On **Grooves**, pick a few grooves and press **▶ Play**: each is recognisable, loops smoothly, and the green column follows along with the count row.
+- [ ] Open hi-hats (rings) sound open and are cut off by the next closed note.
+- [ ] Tick **Hi-hat** under *Play along*, press **● Play along & record**, and play the hi-hat part yourself. The take opens on **Record** with a *Pattern* score, the groove's notes drawn as squares, and open-hi-hat / accent feedback.
+- [ ] Try a level 3 groove (e.g. *16ths, accents on "e" and "a"*) slower than written and see whether the accents come through.
+
+## Groove format
+
+Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file*), one character per step:
+
+```json
+{ "name": "Open hi-hat on the \"&\" of 4", "bpm": 90, "stepsPerBeat": 4, "bars": 1,
+  "tracks": { "hihat": "x.x. x.x. x.x. x.o.", "snare": ".... x... .... x...", "kick": "x... .... x.x. ...." } }
+```
+
+`x` hit · `X` accent · `g` ghost · `.` rest · on `hihat`: `o`/`O` open, `h` half-open. `stepsPerBeat`: 4 = 16ths, 2 = 8ths, 3 = triplets. Tracks: kick, snare, snare_rim, hihat, hh_pedal, tom1–tom4, crash1, crash2, ride, ride_bell. This is the format the AI coach will write in Slice 6.
+
 ## How it works
 
 Plain HTML/CSS/JavaScript, no build step and no dependencies.
@@ -88,4 +106,6 @@ Plain HTML/CSS/JavaScript, no build step and no dependencies.
 - `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
 - `js/analysis.js` — timing analysis: nearest grid note (auto-picks 8ths, 16ths or triplets), early/late per hit, push/drag, consistency, tempo drift, velocity evenness, hi-hat accents by position.
 - `js/report.js` — the timing report UI and early/late chart.
+- `js/grooves.js` — the groove format, validation, and the starter library (15 grooves, levels 1–4, mostly hi-hat patterns).
+- `js/groovesui.js` — the Grooves tab: step grid, looped playback, muting parts, play-along recording.
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

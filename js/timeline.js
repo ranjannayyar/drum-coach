@@ -67,6 +67,19 @@
         }
       }
 
+      // Groove notes you were meant to play (play-along takes): faint outlined squares
+      const res = window.DrumReport && window.DrumReport.result && window.DrumReport.result();
+      if (res && res.match && take.groove && take.id && window.DrumReport.takeId() === take.id) {
+        g.strokeStyle = '#6b7685'; g.lineWidth = 1.5;
+        res.match.expectedEvents.forEach(e => {
+          const lane = lanes.indexOf(e.piece);
+          if (lane < 0) return;
+          const x = xFor(e.t), y = TOP + lane * LANE_H + LANE_H / 2, s = e.accent ? 9 : 7;
+          g.strokeRect(x - s, y - s, s * 2, s * 2);
+          if (e.zone === 'hh_open') { g.beginPath(); g.arc(x, y - s - 4, 2, 0, Math.PI * 2); g.stroke(); }
+        });
+      }
+
       // Hits (coloured by timing when the report asks for it)
       const colourFn = window.DrumReport && window.DrumReport.colourFor;
       dots = [];

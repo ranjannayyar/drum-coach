@@ -1,0 +1,153 @@
+// Slice 4: the Grooves tab. Pick a groove, see it on a step grid, loop it,
+// mute the parts you want to play yourself, and record a play-along take.
+(function () {
+  'use strict';
+  const G = window.DrumGrooves;
+  const A = window.DrumAudio;
+  const $ = s => document.querySelector(s);
+  const els = {
+    list: $('#groove-list'), title: $('#groove-title'), meta: $('#groove-meta'), focus: $('#groove-focus'),
+    grid: $('#groove-grid'), play: $('#groove-play'), bpm: $('#groove-bpm'), click: $('#groove-click'),
+    parts: $('#groove-parts'), loops: $('#groove-loops'), record: $('#groove-record'),
+    importInput: $('#groove-import'), exportBtn: $('#groove-export'), deleteBtn: $('#groove-delete'), msg: $('#groove-msg'),
+  };
+  const TRACK_ORDER = ['crash1', 'crash2', 'ride', 'ride_bell', 'hihat', 'hh_pedal', 'tom1', 'tom2', 'tom3', 'tom4', 'snare', 'snare_rim', 'kick'];
+  const TRACK_NAME = { crash1: 'Crash 1', crash2: 'Crash 2', ride: 'Ride', ride_bell: 'Ride bell', hihat: 'Hi-hat', hh_pedal: 'Hi-hat foot',
+    tom1: 'Tom 1', tom2: 'Tom 2', tom3: 'Tom 3', tom4: 'Floor tom', snare: 'Snare', snare_rim: 'Snare rim', kick: 'Kick' };
+  const COUNT = { 2: ['', '&'], 3: ['', 'trip', 'let'], 4: ['', 'e', '&', 'a'], 6: ['', 'ta', 'ki', '&', 'ta', 'ki'] };
+
+  let grooves = G.all();
+  let sel = grooves[0];
+  let mute = new Set();   // tracks you play yourself (silent in playback)
+  let play = null;        // looped playback state
+  let raf = 0;
+
+  function renderList() {
+    const byLevel = {};
+    grooves.forEach(g => { const k = g.user ? 'Your grooves' : `Level ${g.level}`; (byLevel[k] = byLevel[k] || []).push(g); });
+    els.list.innerHTML = Object.entries(byLevel).map(([lvl, list]) => `<div class="glist-group"><div class="glist-head">${lvl}</div>
+      ${list.map(g => `<button class="glist-item${sel && g.id === sel.id ? ' active' : ''}" data-id="${g.id}"><span>${esc(g.name)}</span><span class="muted small">${esc(g.style || '')}</span></button>`).join('')}</div>`).join('');
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function select(g) {
+    stop();
+    sel = g; mute = new Set();
+    els.bpm.value = g.bpm;
+    renderList(); renderGroove();
+  }
+
+  function renderGroove() {
+    const g = sel;
+    els.title.textContent = g.name;
+    els.meta.textContent = `${g.style || 'Groove'} · level ${g.level} · ${g.bpm} BPM · ${g.stepsPerBeat === 3 ? 'triplets' : g.stepsPerBeat === 2 ? '8th notes' : '16th notes'}${g.bars > 1 ? ` · ${g.bars} bars` : ''}`;
+    els.focus.textContent = g.focus || '';
+    els.deleteBtn.hidden = !g.user;
+    const n = G.steps(g);
+    const tracks = TRACK_ORDER.filter(t => g.tracks[t]);
+    const counts = COUNT[g.stepsPerBeat] || [];
+    const cols = `90px repeat(${n}, minmax(18px, 1fr))`;
+    let html = `<div class="ggrid-row count" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: n }, (_, i) => {
+      const sub = i % g.stepsPerBeat, beat = Math.floor(i / g.stepsPerBeat) % g.beatsPerBar + 1;
+      return `<div class="gcount${sub === 0 ? ' beat' : ''}" data-step="${i}">${sub === 0 ? beat : counts[sub]}</div>`;
+    }).join('')}</div>`;
+    tracks.forEach(t => {
+      const str = G.clean(g.tracks[t]);
+      html += `<div class="ggrid-row${mute.has(t) ? ' muted' : ''}" style="grid-template-columns:${cols}"><div class="glabel">${TRACK_NAME[t]}</div>${str.split('').map((ch, i) => {
+        const cls = ch === '.' || ch === '-' ? '' : ch === 'X' || ch === 'O' ? 'hit accent' : ch === 'g' ? 'hit ghost' : 'hit';
+        const open = t === 'hihat' && (ch === 'o' || ch === 'O') ? ' open' : t === 'hihat' && ch === 'h' ? ' half' : '';
+        return `<div class="gcell${i % g.stepsPerBeat === 0 ? ' beat' : ''}" data-step="${i}"><span class="${cls}${open}"></span></div>`;
+      }).join('')}</div>`;
+    });
+    els.grid.innerHTML = html;
+    els.parts.innerHTML = tracks.map(t => `<label><input type="checkbox" data-mute="${t}" ${mute.has(t) ? 'checked' : ''}> ${TRACK_NAME[t]}</label>`).join('');
+  }
+
+  // ---------- looped playback ----------
+  async function start() {
+    const ctx = await A.resume();
+    const bpm = Math.max(30, Math.min(260, Number(els.bpm.value) || sel.bpm));
+    const loopSec = (60 / bpm) * sel.beatsPerBar * sel.bars;
+    const evs = G.events(sel, { bpm, loops: 1, mute });
+    play = { bpm, loopSec, evs, start: ctx.currentTime + 0.15, next: 0, kit: A.bus('kit'), clicks: A.bus('click'),
+      stepSec: 60 / bpm / sel.stepsPerBeat };
+    play.timer = setInterval(schedule, 25); schedule();
+    els.play.textContent = '■ Stop'; els.play.classList.add('playing');
+    tick();
+  }
+  function schedule() {
+    const ctx = A.get();
+    while (play.start + play.next * play.loopSec < ctx.currentTime + 0.25) {
+      const t0 = play.start + play.next * play.loopSec;
+      play.evs.forEach(e => A.play(e.zone, e.velocity, t0 + e.t / 1000, e.openness, play.kit));
+      if (els.click.checked) {
+        const beats = sel.beatsPerBar * sel.bars;
+        for (let b = 0; b < beats; b++) A.click(t0 + b * (60 / play.bpm), b % sel.beatsPerBar === 0, play.clicks);
+      }
+      play.next++;
+    }
+  }
+  function stop() {
+    if (!play) return;
+    clearInterval(play.timer); play.kit.disconnect(); play.clicks.disconnect(); play = null;
+    cancelAnimationFrame(raf);
+    els.play.textContent = '▶ Play'; els.play.classList.remove('playing');
+    els.grid.querySelectorAll('.now').forEach(x => x.classList.remove('now'));
+  }
+  function tick() {
+    if (!play) return;
+    const el = A.get().currentTime - play.start;
+    if (el >= 0) {
+      const step = Math.floor((el % play.loopSec) / play.stepSec);
+      els.grid.querySelectorAll('.now').forEach(x => x.classList.remove('now'));
+      els.grid.querySelectorAll(`[data-step="${step}"]`).forEach(x => x.classList.add('now'));
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- events ----------
+  els.list.addEventListener('click', e => {
+    const b = e.target.closest('[data-id]');
+    if (b) select(grooves.find(g => g.id === b.dataset.id));
+  });
+  els.play.addEventListener('click', () => (play ? stop() : start()));
+  els.bpm.addEventListener('change', () => { if (play) { stop(); start(); } });
+  els.parts.addEventListener('change', e => {
+    const t = e.target.dataset.mute;
+    if (!t) return;
+    e.target.checked ? mute.add(t) : mute.delete(t);
+    renderGroove();
+    if (play) { stop(); start(); }
+  });
+  els.record.addEventListener('click', () => {
+    stop();
+    const bpm = Math.max(30, Math.min(260, Number(els.bpm.value) || sel.bpm));
+    window.DrumRecorder.playAlong({ groove: sel, bpm, loops: Number(els.loops.value) || 4, mute: Array.from(mute) });
+  });
+  els.exportBtn.addEventListener('click', () => {
+    const { user, ...g } = sel;
+    const blob = new Blob([JSON.stringify(g, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `groove-${g.id}.json`; a.click(); URL.revokeObjectURL(a.href);
+  });
+  els.importInput.addEventListener('change', async () => {
+    const f = els.importInput.files[0];
+    els.importInput.value = '';
+    if (!f) return;
+    try {
+      const g = JSON.parse(await f.text());
+      const errs = G.validate(Object.assign({ beatsPerBar: 4, stepsPerBeat: 4, bars: 1 }, g));
+      if (errs.length) throw new Error(errs.join(' '));
+      const saved = G.normalise(G.addUserGroove(g));
+      grooves = G.all(); select(grooves.find(x => x.id === saved.id));
+      els.msg.textContent = `Added "${saved.name}".`;
+    } catch (err) { els.msg.textContent = `Couldn't load that groove: ${err.message}`; }
+  });
+  els.deleteBtn.addEventListener('click', () => {
+    if (!sel.user) return;
+    G.removeUserGroove(sel.id); grooves = G.all(); select(grooves[0]);
+  });
+
+  renderList(); select(sel);
+  window.DrumGroovesUI = { stop };
+})();

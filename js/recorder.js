@@ -83,35 +83,50 @@
   }
 
   // ---------- recording ----------
-  async function startRecording(check = false) {
+  // opts.check = latency check; opts.groove = { groove, bpm, loops, mute: [tracks] } to play along with.
+  async function startRecording(opts = {}) {
+    const check = !!opts.check, gv = opts.groove || null;
     stopPlayback();
     const ctx = await A.resume();
     A.setClickVolume(settings.clickVol); A.setKitVolume(settings.kitVol);
-    const bpm = check ? 100 : settings.bpm, beatSec = 60 / bpm;
-    const countInBeats = check || settings.countIn ? BEATS_PER_BAR : 0;
+    const bpm = check ? 100 : gv ? gv.bpm : settings.bpm, beatSec = 60 / bpm;
+    const countInBeats = check || gv || settings.countIn ? BEATS_PER_BAR : 0;
     const startAudio = ctx.currentTime + 0.25;
     const zeroAudio = startAudio + countInBeats * beatSec;
     rec = {
-      bpm, countInBeats, startAudio, zeroAudio, beatSec, check, latencyMs: settings.latencyMs,
+      bpm, countInBeats, startAudio, zeroAudio, beatSec, check, gv, latencyMs: settings.latencyMs,
+      stopAfterBeats: check ? 4 * BEATS_PER_BAR : gv ? gv.loops * gv.groove.bars * BEATS_PER_BAR : null,
       zeroPerf: A.heardAt(zeroAudio),
       nextBeat: 0, hits: [], cc: [], clickBus: A.bus('click'),
       take: { bpm, beatsPerBar: BEATS_PER_BAR, bars: 1, hits: [] },
     };
     rec.take.hits = rec.hits;
+    if (gv) {
+      rec.take.groove = grooveInfo(gv);
+      rec.take.bars = gv.loops * gv.groove.bars;
+      rec.grooveBus = A.bus('kit');
+      window.DrumGrooves.events(gv.groove, { bpm, loops: gv.loops, mute: new Set(gv.mute) })
+        .forEach(e => A.play(e.zone, e.velocity, zeroAudio + e.t / 1000, e.openness, rec.grooveBus));
+    }
     rec.timer = setInterval(scheduleClicks, 25);
     scheduleClicks();
     mode = 'recording';
     els.recBtn.textContent = '■ Stop'; els.recBtn.classList.add('recording');
-    els.takeTitle.textContent = check ? 'Latency check: hit the snare exactly on every click for 4 bars' : 'Recording…';
+    els.takeTitle.textContent = check ? 'Latency check: hit the snare exactly on every click for 4 bars'
+      : gv ? `Playing along: ${gv.groove.name}${gv.mute.length ? ` (you play the ${gv.mute.join(', ').replace('hihat', 'hi-hat').replace('hh_pedal', 'hi-hat foot')})` : ''}` : 'Recording…';
     timeline.show(rec.take, usedPieces());
     loop();
+  }
+
+  function grooveInfo(gv) {
+    return { id: gv.groove.id, name: gv.groove.name, loops: gv.loops, mute: gv.mute, def: gv.groove };
   }
 
   function scheduleClicks() {
     const ctx = A.get();
     while (rec.startAudio + rec.nextBeat * rec.beatSec < ctx.currentTime + 0.15) {
       const t = rec.startAudio + rec.nextBeat * rec.beatSec;
-      if (rec.check && rec.nextBeat >= rec.countInBeats + 4 * BEATS_PER_BAR) { setTimeout(() => mode === 'recording' && stopRecording(), 400); break; }
+      if (rec.stopAfterBeats && rec.nextBeat >= rec.countInBeats + rec.stopAfterBeats) { setTimeout(() => mode === 'recording' && stopRecording(), 400); break; }
       if (settings.click || rec.check || rec.nextBeat < rec.countInBeats) A.click(t, rec.nextBeat % BEATS_PER_BAR === 0, rec.clickBus);
       rec.nextBeat++;
     }
@@ -120,7 +135,9 @@
   function stopRecording() {
     clearInterval(rec.timer);
     rec.clickBus.disconnect();
+    if (rec.grooveBus) rec.grooveBus.disconnect();
     cancelAnimationFrame(raf);
+    timeline.setPlayhead(null);
     const elapsed = performance.now() - rec.zeroPerf;
     mode = 'idle';
     els.recBtn.textContent = '● Record'; els.recBtn.classList.remove('recording');
@@ -136,9 +153,10 @@
       id: String(Date.now()),
       createdAt: new Date().toISOString(),
       bpm: rec.bpm, beatsPerBar: BEATS_PER_BAR, countInBeats: rec.countInBeats, latencyMs: rec.latencyMs,
-      bars: Math.max(1, Math.ceil((lastT - 1) / barMs(rec.bpm))),
+      bars: rec.gv ? rec.take.bars : Math.max(1, Math.ceil((lastT - 1) / barMs(rec.bpm))),
       hits, cc: rec.cc,
     };
+    if (rec.gv) take.groove = rec.take.groove;
     takes.unshift(take); saveTakes();
     rec = null;
     els.recStatus.textContent = `Saved: ${take.bars} bar${take.bars > 1 ? 's' : ''}, ${hits.length} hits at ${take.bpm} BPM. Press Play to hear it.`;
@@ -185,6 +203,13 @@
     const zero = ctx.currentTime + 0.2;
     const kit = A.bus('kit'), clicks = A.bus('click');
     take.hits.forEach(h => { if (h.zone) A.play(h.zone, h.velocity, zero + h.t / 1000, h.openness || 0, kit); });
+    // Play-along takes: the backing parts you didn't play come back quietly underneath.
+    if (take.groove && take.groove.mute && take.groove.mute.length) {
+      const backing = A.bus('kit'); backing.gain.value = 0.6; backing.disconnect(); backing.connect(kit);
+      const muteSet = new Set(Object.keys(take.groove.def.tracks).filter(t => !take.groove.mute.includes(t)));
+      window.DrumGrooves.events(take.groove.def, { bpm: take.bpm, loops: take.groove.loops, mute: muteSet })
+        .forEach(e => A.play(e.zone, e.velocity, zero + e.t / 1000, e.openness, backing));
+    }
     if (settings.click) {
       const beats = take.bars * take.beatsPerBar, beatSec = 60 / take.bpm;
       for (let b = 0; b < beats; b++) A.click(zero + b * beatSec, b % take.beatsPerBar === 0, clicks);
@@ -222,7 +247,7 @@
         els.recStatus.textContent = `Recording · bar ${bar} · ${rec.hits.length} hits`;
         renderBeatDots(beatIdx % BEATS_PER_BAR);
       }
-      rec.take.bars = Math.max(1, Math.ceil(Math.max(now, 1) / barMs(rec.bpm)));
+      if (!rec.gv) rec.take.bars = Math.max(1, Math.ceil(Math.max(now, 1) / barMs(rec.bpm)));
       timeline.setPlayhead(Math.max(0, now));
     } else if (mode === 'playing') {
       const now = (ctx.currentTime - play.zero) * 1000;
@@ -289,7 +314,7 @@
   });
 
   els.recBtn.addEventListener('click', () => { mode === 'recording' ? stopRecording() : startRecording(); });
-  els.latencyBtn.addEventListener('click', () => { if (mode !== 'recording') startRecording(true); });
+  els.latencyBtn.addEventListener('click', () => { if (mode !== 'recording') startRecording({ check: true }); });
   if (window.DrumReport) window.DrumReport.onColours(() => timeline.redraw());
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.target.matches('input, select, textarea, button')) return;
@@ -306,6 +331,7 @@
 
   window.DrumRecorder = {
     isBusy: () => mode === 'recording',
+    playAlong(gv) { if (mode === 'recording') return; document.querySelector('[data-tab=record]').click(); startRecording({ groove: gv }); },
     onShow() { timeline.redraw(); },
     // For tests
     _state: () => ({ mode, takes, selected }),
