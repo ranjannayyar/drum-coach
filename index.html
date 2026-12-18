@@ -128,11 +128,15 @@
       <section id="coach" class="coach" hidden>
         <div class="coach-headrow">
           <h3>Coach</h3>
-          <button id="coach-settings-btn" class="small-btn">Coach settings</button>
+          <span><span id="coach-who" class="muted small"></span> <button id="coach-settings-btn" class="small-btn">Coach settings</button></span>
         </div>
         <div id="coach-settings" class="coach-settings" hidden>
-          <p class="small">The coach uses Claude through Anthropic's API. Paste an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (billed to that account, separately from claude.ai). It's kept only in this browser on this Mac.</p>
-          <div class="coach-keyrow"><input id="coach-key" type="password" placeholder="sk-ant-..." autocomplete="off"> <button id="coach-key-save" class="small-btn">Save key</button> <button id="coach-key-clear" class="small-btn">Remove key</button></div>
+          <div class="coach-keyrow">
+            <label class="small">AI <select id="coach-provider"><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option></select></label>
+            <label id="coach-model-row" class="small">Model <select id="coach-model"><option value="gemini-4-argon">Gemini 4 Argon (best answers)</option><option value="gemini-3.8-flash">Gemini 3.8 Flash (faster, cheaper)</option></select></label>
+          </div>
+          <p id="coach-key-help" class="small"></p>
+          <div class="coach-keyrow"><input id="coach-key" type="password" placeholder="Paste your API key" autocomplete="off"> <button id="coach-key-save" class="small-btn">Save key</button> <button id="coach-key-clear" class="small-btn">Remove key</button></div>
           <p id="coach-key-status" class="muted small"></p>
         </div>
         <div class="coach-cols">
@@ -209,6 +213,7 @@
   <script src="js/groovesui.js"></script>
   <script src="js/summary.js"></script>
   <script src="js/vendor/anthropic-sdk.js"></script>
+  <script src="js/ai.js"></script>
   <script src="js/coach.js"></script>
 </body>
 </html>

@@ -95,14 +95,14 @@ Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file
 
 ## What to check in the AI coach test
 
-- [ ] Open **Coach settings** on the Record tab and paste an API key from console.anthropic.com (kept only in this browser).
+- [ ] Open **Coach settings** on the Record tab, choose **Google Gemini** (default) or **Anthropic Claude**, and paste that provider's API key (Gemini: aistudio.google.com/apikey). It's kept only in this browser.
 - [ ] Select a take. Under **What I heard**, is the grid the pattern you meant to play? Press **▶ Play it** to hear it. Open *Bar by bar* to see exactly what the coach reads.
 - [ ] Ask the coach a few questions (the quick buttons or your own). Are the answers specific to your take and useful?
 - [ ] Press **Suggest variations** (optionally type what you want to work on). Do they feel like small steps from your own pattern? Switch *Variation / Yours*, play both, then **● Play along & record** one.
 
 ## How it works
 
-Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthropic SDK, bundled into `js/vendor/` (see its README).
+Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthropic SDK (used when Claude is chosen), bundled into `js/vendor/` (see its README). Gemini is called directly over its REST API.
 
 - `js/midi.js` — Web MIDI wrapper: note-on → `hit`, control change → `cc`, poly aftertouch → `aftertouch` (cymbal chokes).
 - `js/kit.js` — the zones you can hit (kick, snare head/rim, hi-hat closed/open/pedal, toms, crashes, ride/bell) and the on-screen layout. Until you calibrate, the built-in MPS-850 preset (`presets/mps850.json`, from Ranjan's kit) is used.
@@ -116,5 +116,6 @@ Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthr
 - `js/grooves.js` — the groove format, validation, and the starter library (15 grooves, levels 1–4, mostly hi-hat patterns).
 - `js/groovesui.js` — the Grooves tab: step grid, looped playback, muting parts, play-along recording.
 - `js/summary.js` — the coach's view of a take: what you played as groove notation (core pattern + each bar), with timing and loudness per bar. Pure code, no AI.
-- `js/coach.js` — the Coach panel: API key setting, chat about a take (Claude Opus 5.5, streaming), and *Build on this* variations (structured JSON output, validated before display). Chats and variations are saved per take in `localStorage` (`drumcoach.coach.v1`). Requests use server-side fallbacks, so a declined request is retried on a fallback model.
+- `js/ai.js` — the AI behind the coach, with two interchangeable providers: Google Gemini (default; Gemini 4 Argon or 3.8 Flash, REST API with streaming and JSON-schema output) and Anthropic Claude (Opus 5.5 via the bundled SDK, with server-side fallbacks). Keys live only in this browser's `localStorage`.
+- `js/coach.js` — the Coach panel: settings, chat about a take (streaming), and *Build on this* variations (structured JSON output, validated before display). Chats and variations are saved per take in `localStorage` (`drumcoach.coach.v1`).
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

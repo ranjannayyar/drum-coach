@@ -1,9 +1,9 @@
 // AI coach on the Record tab:
 //   1. "What I heard": your take written out as a pattern, bar by bar (js/summary.js, no AI).
-//   2. Chat about the take with Claude, which reads that same summary.
-//   3. "Build on this": Claude suggests small variations of YOUR pattern, shown
+//   2. Chat about the take with the AI (Gemini or Claude, see js/ai.js), which reads that same summary.
+//   3. "Build on this": the AI suggests small variations of YOUR pattern, shown
 //      before/after on the grid, which you can hear, play along with and save.
-// The Anthropic API key is entered in Coach settings and kept only in this browser.
+// The API key is entered in Coach settings and kept only in this browser.
 (function () {
   'use strict';
   const S = window.DrumSummary;
@@ -13,13 +13,12 @@
   const els = {
     root: $('#coach'), core: $('#coach-core'), coreNote: $('#coach-core-note'), text: $('#coach-text'), playCore: $('#coach-play-core'),
     settingsBtn: $('#coach-settings-btn'), settings: $('#coach-settings'), key: $('#coach-key'), keySave: $('#coach-key-save'),
+    provider: $('#coach-provider'), model: $('#coach-model'), modelRow: $('#coach-model-row'), keyHelp: $('#coach-key-help'), who: $('#coach-who'),
     keyClear: $('#coach-key-clear'), keyStatus: $('#coach-key-status'), noKey: $('#coach-nokey'),
     log: $('#chat-log'), form: $('#chat-form'), input: $('#chat-input'), send: $('#chat-send'), quick: $('#chat-quick'), clear: $('#chat-clear'),
     buildBtn: $('#coach-build'), focus: $('#coach-focus'), vars: $('#variations'), buildStatus: $('#coach-build-status'),
   };
 
-  const MODEL = 'claude-opus-5-5';
-  const KEY_STORE = 'drumcoach.apikey.v1';
   const STORE = 'drumcoach.coach.v1';
 
   let take = null, summary = null, busy = false;
@@ -38,41 +37,8 @@
     }
   }
 
-  // ---------- API ----------
-  const apiKey = () => localStorage.getItem(KEY_STORE) || '';
-  function client() {
-    if (!window.Anthropic) throw new Error('The Anthropic library did not load (js/vendor/anthropic-sdk.js).');
-    return new window.Anthropic({ apiKey: apiKey(), dangerouslyAllowBrowser: true, maxRetries: 2 });
-  }
-  function errorText(err) {
-    const An = window.Anthropic;
-    if (An && err instanceof An.AuthenticationError) return 'Your API key was rejected. Check it in Coach settings.';
-    if (An && err instanceof An.PermissionDeniedError) return 'This API key isn\'t allowed to use the model. Check your Console account.';
-    if (An && err instanceof An.RateLimitError) return 'Too many requests right now. Wait a minute and try again.';
-    if (An && err instanceof An.APIConnectionError) return 'Couldn\'t reach Anthropic. Check your internet connection.';
-    if (An && err instanceof An.APIError) {
-      const m = (err.error && err.error.error && err.error.error.message) || err.message || '';
-      if (/credit balance/i.test(m)) return 'Your Anthropic account is out of credit. Add some under Billing at console.anthropic.com.';
-      return `The coach hit an error (${err.status || 'API'}): ${m}`;
-    }
-    return 'Something went wrong: ' + (err && err.message ? err.message : err);
-  }
-  // Common request settings. Server-side fallbacks: if the model declines a
-  // request, the API retries it on a fallback model in the same call.
-  const base = () => ({
-    model: MODEL,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    cache_control: { type: 'ephemeral' },
-  });
-
-  // Blocks of an assistant reply, kept exactly as returned so the next turn can send them back.
-  // After a fallback mid-answer, thinking blocks from before the switch are left out (API rule).
-  function replayable(content) {
-    const lastFb = content.map(b => b.type).lastIndexOf('fallback');
-    return content.filter((b, i) => !(i < lastFb && ['thinking', 'redacted_thinking', 'tool_use'].includes(b.type)));
-  }
-  const textOf = content => (Array.isArray(content) ? content.filter(b => b.type === 'text').map(b => b.text).join('') : String(content || ''));
+  const AI = window.DrumAI;
+  const textOf = m => (m.role === 'user' ? (m.shown != null ? m.shown : m.texts.join('\n')) : m.text || '');
 
   const ROLE = `You are a friendly, expert drum teacher built into a practice app. Your student is an intermediate drummer on an electronic kit (Millenium MPS-850). Their goal is to broaden their styles, especially syncopated hi-hat patterns, which they find hard to understand and play. You coach by reacting to what they actually played and building on it, not by following a curriculum.
 
@@ -86,7 +52,7 @@ What you get: a transcription of one take, made by the app from the kit's MIDI (
 How to talk: conversational and encouraging but honest, like a good teacher in the room. Be specific: name the bar and the count ("bar 3, the & of 2"). Give one or two things to focus on, not a list of everything. When useful, suggest a concrete exercise with a tempo. When you show a pattern, use the app's notation, one character per step grouped by beat, e.g. "Hi-hat x.x. x.x. x.x. x.x.". Keep answers short (usually under 150 words) unless the player asks for more. Plain text; a short list or **bold** is fine. Only use facts from the transcription; if it can't answer a question (sound, feel, technique you can't see), say so and suggest how the player could check.`;
 
   function system() {
-    return [{ type: 'text', text: ROLE }, { type: 'text', text: 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text }];
+    return [ROLE, 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text];
   }
 
   // ---------- 1. What I heard ----------
@@ -104,19 +70,29 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
   }
 
   // ---------- settings ----------
+  const KEY_HELP = {
+    gemini: 'Paste a Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Create API key). Usage counts against that Google account.',
+    claude: 'Paste an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (billed to that account, separately from claude.ai).',
+  };
   function renderKeyState() {
-    const k = apiKey();
+    const p = AI.provider(), k = AI.key();
+    els.provider.value = p; els.model.value = AI.settings.geminiModel; els.modelRow.hidden = p !== 'gemini';
+    els.keyHelp.innerHTML = KEY_HELP[p] + ' The key is kept only in this browser on this Mac.';
     els.noKey.hidden = !!k;
-    els.keyStatus.textContent = k ? `Key saved in this browser (ends …${k.slice(-4)}).` : 'No key saved yet.';
+    els.who.textContent = k ? `Coach: ${AI.label()}` : '';
+    els.keyStatus.textContent = k ? `${p === 'gemini' ? 'Gemini' : 'Anthropic'} key saved in this browser (ends …${k.slice(-4)}).` : `No ${p === 'gemini' ? 'Gemini' : 'Anthropic'} key saved yet.`;
     els.send.disabled = !k || busy; els.buildBtn.disabled = !k || busy;
   }
   els.settingsBtn.addEventListener('click', () => { els.settings.hidden = !els.settings.hidden; });
+  els.provider.addEventListener('change', () => { AI.set({ provider: els.provider.value }); renderKeyState(); });
+  els.model.addEventListener('change', () => { AI.set({ geminiModel: els.model.value }); renderKeyState(); });
   els.keySave.addEventListener('click', () => {
     const k = els.key.value.trim();
     if (!k) return;
-    localStorage.setItem(KEY_STORE, k); els.key.value = ''; renderKeyState(); els.settings.hidden = true;
+    AI.setKey(AI.provider(), k); els.key.value = ''; renderKeyState(); els.settings.hidden = true;
   });
-  els.keyClear.addEventListener('click', () => { localStorage.removeItem(KEY_STORE); renderKeyState(); });
+  els.keyClear.addEventListener('click', () => { AI.setKey(AI.provider(), ''); renderKeyState(); });
+  els.key.addEventListener('keydown', e => e.stopPropagation());
 
   // ---------- 2. Chat ----------
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -137,8 +113,8 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
   function renderChat(streaming) {
     const d = data();
     const items = d.chat.map(m => m.role === 'user'
-      ? `<div class="msg user">${fmt(m.shown != null ? m.shown : textOf(m.content))}</div>`
-      : `<div class="msg coach">${fmt(textOf(m.content)) || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}</div>`);
+      ? `<div class="msg user">${fmt(textOf(m))}</div>`
+      : `<div class="msg coach">${fmt(textOf(m)) || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}</div>`);
     if (streaming != null) items.push(`<div class="msg coach streaming">${streaming ? fmt(streaming) : '<p class="muted">Thinking…</p>'}</div>`);
     els.log.innerHTML = items.join('') || '<p class="muted small">Ask anything about this take: what was weak, why a bar felt off, what to practise next.</p>';
     els.log.scrollTop = els.log.scrollHeight;
@@ -148,39 +124,29 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
 
   async function ask(question) {
     if (busy || !question.trim()) return;
-    if (!apiKey()) { els.settings.hidden = false; return; }
+    if (!AI.hasKey()) { els.settings.hidden = false; return; }
     const d = data();
     // Variations suggested since the last message ride along with this one, so the chat knows about them.
-    const content = [];
-    if (d.pending) content.push({ type: 'text', text: d.pending });
-    content.push({ type: 'text', text: question.trim() });
-    d.chat.push({ role: 'user', content, shown: question.trim() });
+    const texts = [];
+    if (d.pending) texts.push(d.pending);
+    texts.push(question.trim());
+    d.chat.push({ role: 'user', texts, shown: question.trim() });
     d.pending = '';
     save(d); renderChat('');
     setBusy(true);
-    let live = '';
     try {
-      const stream = client().beta.messages.stream(Object.assign(base(), {
-        max_tokens: 8000,
-        output_config: { effort: 'medium' },
-        system: system(),
-        messages: d.chat.map(m => ({ role: m.role, content: m.content })),
-      }));
-      stream.on('text', delta => { live += delta; renderChat(live); });
-      const msg = await stream.finalMessage();
-      const reply = { role: 'assistant', content: replayable(msg.content) };
-      if (msg.stop_reason === 'refusal') reply.note = 'The coach declined to answer this one. Try rephrasing the question.';
-      else if (msg.stop_reason === 'max_tokens') reply.note = 'The answer was cut off because it got too long.';
-      const d2 = data(); d2.chat.push(reply); save(d2);
+      const r = await AI.chat(system(), d.chat, live => renderChat(live));
+      const d2 = data(); d2.chat.push({ role: 'assistant', text: r.text, raw: r.raw, note: r.note || undefined }); save(d2);
     } catch (err) {
       // Take the unanswered question back off so the conversation stays valid.
-      const d2 = data(); d2.chat.pop(); if (content.length > 1) d2.pending = content[0].text; save(d2);
+      const d2 = data(); d2.chat.pop(); if (texts.length > 1) d2.pending = texts[0]; save(d2);
       els.input.value = question;
       renderChat(); els.log.insertAdjacentHTML('beforeend', `<div class="msg error">${esc(errorText(err))}</div>`);
       setBusy(false); return;
     }
     setBusy(false); renderChat();
   }
+  const errorText = err => (err instanceof AI.CoachError ? err.message : 'Something went wrong: ' + (err && err.message ? err.message : err));
   els.form.addEventListener('submit', e => {
     e.preventDefault();
     const q = els.input.value; els.input.value = ''; ask(q);
@@ -236,12 +202,12 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
 
   async function build() {
     if (busy) return;
-    if (!apiKey()) { els.settings.hidden = false; return; }
+    if (!AI.hasKey()) { els.settings.hidden = false; return; }
     setBusy(true);
     els.buildStatus.textContent = 'The coach is working out variations of your pattern (this can take up to a minute)…';
     const d = data();
     const focus = els.focus.value.trim();
-    const chatSoFar = d.chat.slice(-6).map(m => `${m.role === 'user' ? 'Player' : 'Coach'}: ${m.role === 'user' ? (m.shown || textOf(m.content)) : textOf(m.content)}`).join('\n');
+    const chatSoFar = d.chat.slice(-6).map(m => `${m.role === 'user' ? 'Player' : 'Coach'}: ${textOf(m)}`).join('\n');
     const core = summary.groove;
     const prompt = `Suggest 3 variations that build on the player's own core pattern from this take, so they can try them right away.
 
@@ -258,15 +224,7 @@ Rules:
 - Include every track that plays in the variation (usually the player's tracks).
 - practiceBpm: a tempo they can play it cleanly at first (at or below ${take.bpm}).`;
     try {
-      const msg = await client().beta.messages.create(Object.assign(base(), {
-        max_tokens: 16000,
-        output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
-        system: system(),
-        messages: [{ role: 'user', content: prompt }],
-      }));
-      if (msg.stop_reason === 'refusal') throw new Error('The coach declined this request. Try again.');
-      if (msg.stop_reason === 'max_tokens') throw new Error('The answer was cut off. Try again.');
-      const parsed = JSON.parse(textOf(msg.content));
+      const parsed = await AI.json(system(), prompt, SCHEMA);
       const made = [], bad = [];
       (parsed.variations || []).forEach((v, i) => {
         const tracks = Object.fromEntries(Object.entries(v.tracks || {}).filter(([, s]) => s && /[^.\s-]/.test(s)));
@@ -278,7 +236,7 @@ Rules:
         if (errs.length) bad.push(`${v.name}: ${errs[0]}`);
         else made.push({ groove: g, change: v.change, why: v.why, practice: v.practice, focus });
       });
-      if (!made.length) throw new Error('The suggestions didn\'t come back in a playable form. Try again.' + (bad.length ? ` (${bad[0]})` : ''));
+      if (!made.length) throw new AI.CoachError('The suggestions didn\'t come back in a playable form. Try again.' + (bad.length ? ` (${bad[0]})` : ''));
       const d2 = data();
       d2.variations = made.concat(d2.variations).slice(0, 9);
       // Tell the chat about them with the next message.
@@ -286,8 +244,7 @@ Rules:
       save(d2);
       els.buildStatus.textContent = bad.length ? `${made.length} variation${made.length === 1 ? '' : 's'} ready (${bad.length} came back unplayable and were left out).` : '';
     } catch (err) {
-      els.buildStatus.textContent = err instanceof Error && !(window.Anthropic && err instanceof window.Anthropic.APIError) && !(window.Anthropic && err instanceof window.Anthropic.APIConnectionError)
-        ? err.message : errorText(err);
+      els.buildStatus.textContent = err instanceof Error && err.message ? err.message : errorText(err);
     }
     setBusy(false); renderVariations();
   }
