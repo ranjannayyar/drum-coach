@@ -49,10 +49,16 @@ What you get: a transcription of one take, made by the app from the kit's MIDI (
 - Timing is already corrected for the laptop's latency. Within ±10 ms is tight, beyond ±25 ms is clearly off.
 - Some notes may be misread (e.g. a flam split in two). If something looks odd, say so instead of building on it.
 
-How to talk: conversational and encouraging but honest, like a good teacher in the room. Be specific: name the bar and the count ("bar 3, the & of 2"). Give one or two things to focus on, not a list of everything. When useful, suggest a concrete exercise with a tempo. When you show a pattern, use the app's notation, one character per step grouped by beat, e.g. "Hi-hat x.x. x.x. x.x. x.x.". Keep answers short (usually under 150 words) unless the player asks for more. Plain text; a short list or **bold** is fine. Only use facts from the transcription; if it can't answer a question (sound, feel, technique you can't see), say so and suggest how the player could check.`;
+How to talk: conversational and encouraging but honest, like a good teacher in the room. Be specific: name the bar and the count ("bar 3, the & of 2"). Give one or two things to focus on, not a list of everything. When useful, suggest a concrete exercise with a tempo. When you show a pattern, use the app's notation, one character per step grouped by beat, e.g. "Hi-hat x.x. x.x. x.x. x.x.". Keep answers short (usually under 150 words) unless the player asks for more. Plain text; a short list or **bold** is fine. Only use facts from the transcription; if it can't answer a question (sound, feel, technique you can't see), say so and suggest how the player could check.
+
+Writing grooves: when the player asks you to create, write, show or vary a groove (e.g. "give me a jazz-inspired syncopated hi-hat variation"), put each groove in a fenced block like this, and the app draws it on a grid they can play, hear and play along with:
+\`\`\`groove
+{"name": "Short name", "change": "What changed from their pattern, by count.", "why": "What it teaches.", "practice": "How to practise it.", "stepsPerBeat": 4, "bars": 1, "practiceBpm": 80, "tracks": {"hihat": "x.x.x.x.x.x.x.x.", "snare_rim": "....x.......x...", "kick": "x.......x.x....."}}
+\`\`\`
+Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (triplets, e.g. swing or jazz feel) or 4 (16ths); bars is 1 or 2; 4/4 time. Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces: x hit, X accent, g ghost, . rest; only "hihat" may also use o (open), O (accented open) or h (half-open). Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride. Unless the player asks for something new, start from their own core pattern and keep their sounds (rimshots stay on snare_rim). Give at most 3 grooves per answer. Around the block, write a sentence or two about what to listen for; don't repeat the pattern in text, the app shows it.`;
 
   function system() {
-    return [ROLE, 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text];
+    return [ROLE, 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text + `\n\nCORE PATTERN AS GROOVE TRACKS (${summary.groove.stepsPerBeat} steps per beat, 1 bar): ${JSON.stringify(summary.groove.tracks)}`];
   }
 
   // ---------- 1. What I heard ----------
@@ -112,13 +118,26 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
   }
   function renderChat(streaming) {
     const d = data();
-    const items = d.chat.map(m => m.role === 'user'
-      ? `<div class="msg user">${fmt(textOf(m))}</div>`
-      : `<div class="msg coach">${fmt(textOf(m)) || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}</div>`);
-    if (streaming != null) items.push(`<div class="msg coach streaming">${streaming ? fmt(streaming) : '<p class="muted">Thinking…</p>'}</div>`);
+    const items = d.chat.map((m, mi) => {
+      if (m.role === 'user') return `<div class="msg user">${fmt(textOf(m))}</div>`;
+      let j = 0;
+      const parts = textOf(m).split(/```groove\s*[\s\S]*?```/);
+      const html = parts.map((p, k) => fmt(p) + (k < parts.length - 1 ? grooveSlot(m, mi, j++) : '')).join('');
+      return `<div class="msg coach${m.grooves && m.grooves.length ? ' wide' : ''}">${html || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}</div>`;
+    });
+    if (streaming != null) {
+      // Hide a groove block while it's still being written.
+      const shown = streaming.replace(/```groove[\s\S]*?(```|$)/g, (x, end) => (end ? '\n[groove]\n' : '\n[writing a groove…]\n'));
+      items.push(`<div class="msg coach streaming">${shown ? fmt(shown) : '<p class="muted">Thinking…</p>'}</div>`);
+    }
     els.log.innerHTML = items.join('') || '<p class="muted small">Ask anything about this take: what was weak, why a bar felt off, what to practise next.</p>';
     els.log.scrollTop = els.log.scrollHeight;
     els.clear.hidden = !d.chat.length;
+  }
+  function grooveSlot(m, mi, j) {
+    const v = (m.grooves || [])[j];
+    if (!v || v.error) return `<p class="small warn">This groove didn't come back in a playable form${v && v.error ? ` (${esc(v.error)})` : ''}. Ask the coach to write it again.</p>`;
+    return cardHTML(v, `chat:${mi}:${j}`, false);
   }
   function setBusy(b) { busy = b; renderKeyState(); els.input.disabled = b; }
 
@@ -132,11 +151,12 @@ How to talk: conversational and encouraging but honest, like a good teacher in t
     texts.push(question.trim());
     d.chat.push({ role: 'user', texts, shown: question.trim() });
     d.pending = '';
-    save(d); renderChat('');
+    save(d); stopLoop(); renderChat('');
     setBusy(true);
     try {
       const r = await AI.chat(system(), d.chat, live => renderChat(live));
-      const d2 = data(); d2.chat.push({ role: 'assistant', text: r.text, raw: r.raw, note: r.note || undefined }); save(d2);
+      const grooves = groovesIn(r.text);
+      const d2 = data(); d2.chat.push({ role: 'assistant', text: r.text, raw: r.raw, note: r.note || undefined, grooves: grooves.length ? grooves : undefined }); save(d2);
     } catch (err) {
       // Take the unanswered question back off so the conversation stays valid.
       const d2 = data(); d2.chat.pop(); if (texts.length > 1) d2.pending = texts[0]; save(d2);
@@ -227,14 +247,8 @@ Rules:
       const parsed = await AI.json(system(), prompt, SCHEMA);
       const made = [], bad = [];
       (parsed.variations || []).forEach((v, i) => {
-        const tracks = Object.fromEntries(Object.entries(v.tracks || {}).filter(([, s]) => s && /[^.\s-]/.test(s)));
-        const g = G.normalise({
-          id: `coach-${take.id}-${Date.now()}-${i}`, name: v.name, style: 'Built on your take', bpm: v.practiceBpm || take.bpm,
-          beatsPerBar: 4, stepsPerBeat: v.stepsPerBeat, bars: v.bars, level: 0, focus: v.change, tracks,
-        });
-        const errs = G.validate(g);
-        if (errs.length) bad.push(`${v.name}: ${errs[0]}`);
-        else made.push({ groove: g, change: v.change, why: v.why, practice: v.practice, focus });
+        const r = makeVariation(v, i, focus);
+        if (r.error) bad.push(r.error); else made.push(r);
       });
       if (!made.length) throw new AI.CoachError('The suggestions didn\'t come back in a playable form. Try again.' + (bad.length ? ` (${bad[0]})` : ''));
       const d2 = data();
@@ -250,22 +264,46 @@ Rules:
   }
   els.buildBtn.addEventListener('click', build);
 
-  function renderVariations() {
-    const d = data();
-    els.vars.innerHTML = d.variations.map((v, i) => {
+  // A suggested groove (from "Build on this" or from the chat) checked and made playable.
+  function makeVariation(v, i, focus) {
+    v = v || {};
+    const tracks = Object.fromEntries(Object.entries(v.tracks || {}).filter(([, s]) => typeof s === 'string' && /[^.\s-]/.test(s)).map(([t, s]) => [t, s.replace(/\s|\|/g, '')]));
+    const g = G.normalise({
+      id: `coach-${take.id}-${Date.now()}-${i}`, name: v.name || 'Variation', style: 'Built on your take', bpm: Number(v.practiceBpm) || take.bpm,
+      beatsPerBar: 4, stepsPerBeat: Number(v.stepsPerBeat) || 4, bars: Number(v.bars) || 1, level: 0, focus: v.change || '', tracks,
+    });
+    const errs = Object.keys(tracks).length ? G.validate(g) : ['no tracks'];
+    if (errs.length) return { error: `${g.name}: ${errs[0]}` };
+    return { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '' };
+  }
+  // Groove blocks in a chat answer.
+  const GROOVE_BLOCK = /```groove\s*([\s\S]*?)```/g;
+  function groovesIn(text) {
+    const out = [];
+    let m, i = 0;
+    while ((m = GROOVE_BLOCK.exec(text))) {
+      let v = null;
+      try { v = JSON.parse(m[1].trim()); } catch (e) { out.push({ error: 'a groove came back garbled' }); continue; }
+      out.push(makeVariation(v, i++, ''));
+    }
+    GROOVE_BLOCK.lastIndex = 0;
+    return out;
+  }
+
+  function cardHTML(v, src, removable) {
       const g = v.groove;
       const before = reshape(summary.groove, g.stepsPerBeat, g.bars);
-      return `<div class="var-card" data-i="${i}">
+      return `<div class="var-card" data-src="${src}">
         <div class="var-head"><h4>${esc(g.name)}</h4><span class="muted small">${g.stepsPerBeat === 4 ? '16ths' : g.stepsPerBeat === 3 ? 'triplets' : '8ths'}${g.bars > 1 ? ' · 2 bars' : ''} · start at ${g.bpm} BPM</span></div>
-        <p><strong>Change:</strong> ${esc(v.change)}</p>
+        ${v.change ? `<p><strong>Change:</strong> ${esc(v.change)}</p>` : ''}
         <p class="muted">${esc(v.why)}</p>
         <div class="var-view">
           <div class="seg"><button class="seg-btn active" data-view="after">Variation</button><button class="seg-btn" data-view="before">Yours</button></div>
           <span class="key small"><span class="cellkey added"></span>added <span class="cellkey changed"></span>changed <span class="cellkey removed"></span>removed</span>
         </div>
         <div class="ggrid var-grid" data-after>${S.gridHTML(g, { base: before })}</div>
-        <div class="ggrid var-grid" data-before hidden>${before ? S.gridHTML(before) : ''}</div>
-        <p class="small"><strong>Practise:</strong> ${esc(v.practice)}</p>
+        <div class="ggrid var-grid" data-before hidden>${before ? S.gridHTML(before) : `<p class="muted small">Yours is in ${summary.groove.stepsPerBeat === 2 ? '8ths' : summary.groove.stepsPerBeat === 4 ? '16ths' : 'triplets'} and this is in ${g.stepsPerBeat === 3 ? 'triplets' : g.stepsPerBeat === 2 ? '8ths' : '16ths'}, so they can't be lined up step by step. Press ▶ Play yours to hear it.</p>${S.gridHTML(summary.groove)}`}</div>
+        ${v.practice ? `<p class="small"><strong>Practise:</strong> ${esc(v.practice)}</p>` : ''}
         <div class="var-actions">
           <button class="play-btn" data-act="play">▶ Play variation</button>
           <button data-act="play-mine">▶ Play yours</button>
@@ -273,17 +311,20 @@ Rules:
           <label class="small"><input type="checkbox" class="var-click" checked> Click</label>
           <button class="primary" data-act="along">● Play along & record</button>
           <button class="small-btn" data-act="save">Save to Grooves</button>
-          <button class="small-btn" data-act="remove" title="Remove this suggestion">✕</button>
+          ${removable ? '<button class="small-btn" data-act="remove" title="Remove this suggestion">✕</button>' : ''}
         </div>
       </div>`;
-    }).join('');
+  }
+  function renderVariations() {
+    els.vars.innerHTML = data().variations.map((v, i) => cardHTML(v, 'var:' + i, true)).join('');
   }
 
-  els.vars.addEventListener('click', e => {
+  function onCardClick(e) {
     const card = e.target.closest('.var-card');
     if (!card) return;
     const d = data();
-    const v = d.variations[Number(card.dataset.i)];
+    const src = card.dataset.src.split(':');
+    const v = src[0] === 'var' ? d.variations[Number(src[1])] : ((d.chat[Number(src[1])] || {}).grooves || [])[Number(src[2])];
     const seg = e.target.closest('[data-view]');
     if (seg) {
       card.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b === seg));
@@ -311,9 +352,11 @@ Rules:
       act.textContent = 'Saved'; act.disabled = true;
     } else if (act.dataset.act === 'remove') {
       stopLoop();
-      d.variations.splice(Number(card.dataset.i), 1); save(d); renderVariations();
+      d.variations.splice(Number(src[1]), 1); save(d); renderVariations();
     }
-  });
+  }
+  els.vars.addEventListener('click', onCardClick);
+  els.log.addEventListener('click', onCardClick);
   els.playCore.addEventListener('click', () => {
     const was = loop && loop.btn === els.playCore;
     stopLoop();

@@ -98,6 +98,7 @@ Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file
 - [ ] Open **Coach settings** on the Record tab, choose **Google Gemini** (default) or **Anthropic Claude**, and paste that provider's API key (Gemini: aistudio.google.com/apikey). It's kept only in this browser.
 - [ ] Select a take. Under **What I heard**, is the grid the pattern you meant to play? Press **▶ Play it** to hear it. Open *Bar by bar* to see exactly what the coach reads.
 - [ ] Ask the coach a few questions (the quick buttons or your own). Are the answers specific to your take and useful?
+- [ ] Ask the chat for a groove in your own words (e.g. "a syncopated hi-hat variation that sounds jazz inspired"). It appears as a grid in the chat that you can play, compare with yours, play along with and save.
 - [ ] Press **Suggest variations** (optionally type what you want to work on). Do they feel like small steps from your own pattern? Switch *Variation / Yours*, play both, then **● Play along & record** one.
 
 ## How it works

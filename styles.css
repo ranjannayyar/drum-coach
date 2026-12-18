@@ -189,13 +189,13 @@ tr.changed td { color: var(--accent); }
 .coach-settings a { color: var(--accent); }
 .coach-keyrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .coach-keyrow input, .coach-buildrow input { flex: 1; min-width: 220px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
-.coach-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; }
+.coach-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; }
 @media (max-width: 1000px) { .coach-cols { grid-template-columns: 1fr; } }
 .coach .ggrid { background: var(--bg); }
 .coach-details summary { cursor: pointer; color: var(--muted); margin-top: 6px; }
 .coach-text { white-space: pre-wrap; font: 12px/1.45 ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 360px; overflow: auto; }
 .coach-chat { display: flex; flex-direction: column; min-width: 0; }
-.chat-log { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.chat-log { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .msg { border-radius: 10px; padding: 7px 11px; max-width: 92%; font-size: 14px; }
 .msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
 .msg ul { margin: 2px 0 6px; padding-left: 18px; }
@@ -227,3 +227,6 @@ tr.changed td { color: var(--accent); }
 .gcell.removed::after { content: '×'; color: #eb6263; font-size: 12px; }
 .cellkey { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 8px; }
 .cellkey.added { background: rgba(63, 185, 80, .5); } .cellkey.changed { background: rgba(255, 176, 32, .5); } .cellkey.removed { background: rgba(235, 98, 99, .5); }
+.msg.coach.wide { max-width: 100%; align-self: stretch; }
+.msg .var-card { margin: 8px 0; }
+.msg .var-card h4 { font-size: 14px; }
