@@ -41,20 +41,34 @@
     return out;
   }
 
+  // Follow the player: if you drift ahead of or behind the click, the grid
+  // drifts with you, so a rushed beat 2 is read as an early beat 2, not as
+  // the 16th note before it. The drift is tracked on the 8th-note (or triplet)
+  // pulse, using only notes that clearly sit on it, so real 16th notes don't
+  // pull the grid around. `off` is always measured against the click.
+  function trackPhase(entries, take, triplet) {
+    const step = 60000 / take.bpm / (triplet ? 3 : 2);
+    let phase = 0;
+    return entries.map(e => {
+      const before = phase;
+      const idx = Math.round((e.t - phase) / step);
+      const res = e.t - phase - idx * step;
+      if (Math.abs(res) < 0.3 * step) phase = Math.max(-step * 0.9, Math.min(step * 0.9, phase + 0.35 * res));
+      return before;
+    });
+  }
+
   function place(entries, take, gridKey) {
     const g = GRIDS[gridKey];
     const beatMs = 60000 / take.bpm;
     const step = beatMs / g.perBeat;
     const barMs = beatMs * take.beatsPerBar;
-    // Follow the player: if you drift ahead of or behind the click, the grid
-    // drifts with you, so a rushed beat 2 is read as an early beat 2, not as
-    // the 16th note before it. `off` is still measured against the click.
-    let phase = 0;
-    return entries.map(e => {
+    const phases = trackPhase(entries, take, gridKey === '8t' || gridKey === '16t');
+    return entries.map((e, i) => {
+      const phase = phases[i];
       const idx = Math.round((e.t - phase) / step);
       const gridT = idx * step;
       const res = e.t - phase - gridT;
-      phase = Math.max(-step * 0.9, Math.min(step * 0.9, phase + 0.35 * res));
       const bar = Math.floor(gridT / barMs) + 1;
       const inBar = Math.round((gridT - (bar - 1) * barMs) / step);
       const beat = Math.floor(inBar / g.perBeat) + 1;
@@ -68,16 +82,16 @@
     const entries = cleanHits(take, latencyMs);
     if (!entries.length) return null;
 
-    // Auto grid: the simplest grid that explains what was played. A rushed or
-    // dragged 8th note shouldn't be read as a perfectly placed 16th.
+    // Auto grid: the simplest grid that explains what was played.
     let gridKey = opts.grid && opts.grid !== 'auto' ? opts.grid : null;
     if (!gridKey && take.groove) gridKey = { 2: '8', 3: '8t', 4: '16', 6: '16t' }[take.groove.def.stepsPerBeat] || null;
     if (!gridKey) {
       const step8 = 60000 / take.bpm / 2;
       const p8 = place(entries, take, '8');
-      const between = p8.filter(p => Math.abs(p.res) > 0.35 * step8).length / p8.length;
+      // With the grid following the player, a note well away from every 8th is a real 16th (or triplet).
+      const between = p8.filter(p => Math.abs(p.res) > 0.3 * step8).length;
       const err = k => median(place(entries, take, k).map(p => Math.abs(p.res)));
-      if (between > 0.25) gridKey = err('8t') < err('16') * 0.6 ? '8t' : '16';
+      if (between >= Math.max(2, 0.05 * p8.length)) gridKey = err('8t') < err('16') * 0.6 ? '8t' : '16';
       else gridKey = err('8t') < err('8') * 0.6 ? '8t' : '8';
     }
     const hits = place(entries, take, gridKey);
