@@ -19,7 +19,7 @@ or replaced (for example by a trained model) without touching the others.
 |---|---|---|
 | 1. Clean | `stages/clean.js` | Maps notes to pads with the kit map, removes latency, drops unknown pads and hits long before beat 1, merges double triggers and rim bleed (same drum within 20 ms, keeps the loudest). |
 | 2. Pulse | `stages/pulse.js` | Follows the player's beat as it drifts from the click (on the 8th or triplet pulse), places each hit on the grid, measures tempo drift. |
-| 3. Feel | `stages/feel.js` | Picks the simplest grid that explains the take: 8ths, 16ths or triplets. |
+| 3. Feel | `stages/feel.js` | Swung or straight (notes between the beats vs straight 16th positions and the player's own swung "&"; tuned on Google's Groove MIDI Dataset), then 8ths or 16ths. Reports the measured swing ratio. |
 | 4. Hit labels | `stages/labels.js` | Track, hi-hat open/half/closed, accent/ghost/normal, written as groove characters. |
 | 5. Pattern | `stages/pattern.js` | Bar-by-bar grids, the core pattern (steps played in at least half the full bars), and how each bar differs from it. |
 | – Timing | `stages/timing.js` | Measurements: timing per drum and overall, hi-hat loudness by position, worst hits. |
@@ -54,11 +54,12 @@ Plain JSON. `i` on a hit or dropped item is the index of the input event it came
 ```js
 {
   format: 'drum-transcription', formatVersion: 1,
-  engine: { name: 'drum-transcriber', version: '0.1.0' },
+  engine: { name: 'drum-transcriber', version: '0.2.0' },
   tempo: { bpm, beatsPerBar, bpmPlayed, driftPerBarMs },
   latencyMs,
   clean: { input, kept, dropped: [{ i, reason: 'unknown-pad' | 'before-start' | 'double-trigger', into? }] },
-  feel: { grid: '16', label: '16th notes', stepsPerBeat: 4, stepsPerBar: 16, how: 'auto' | 'given', between, errors },
+  feel: { grid: '16', label: '16th notes', stepsPerBeat: 4, stepsPerBar: 16, how: 'auto' | 'given',
+          swing: { swung, notes, ratio /* swung "&" as share of the beat */, swungDist, straightDist }, between, errors },
   hits: [{
     i, t, zone, piece, track, velocity, openness,
     off,       // ms from the click's grid position (− early, + late)
@@ -84,7 +85,7 @@ Plain JSON. `i` on a hit or dropped item is the index of the input event it came
 ## Changing the engine
 
 1. Make the change in one stage.
-2. `node tests/equivalence.js` shows whether the app's readings changed (they must not,
-   unless that's the point of the change).
+2. `node tests/equivalence.js` lists which of the app's readings changed compared with the
+   last commit (none for a tidy-up; only the intended ones for an improvement).
 3. `node bench/run.js` scores it. If a score is worse than `bench/baseline.json`, don't ship.
 4. Bump `VERSION`, then `node bench/run.js --save-baseline`.

@@ -19,6 +19,9 @@ const E = require('../engine');
 const { perform } = require('./lib/synth');
 const { readMidi } = require('./lib/midifile');
 const { loadApp } = require('../tests/load-app');
+const { swingLabel } = require('./lib/swing-labels');
+const { loadWindows, BARS: SWING_BARS } = require('./lib/gmd-swing');
+const FULL_GMD = path.join(__dirname, 'data/gmd-full/groove');
 
 const HERE = __dirname;
 const args = new Set(process.argv.slice(2));
@@ -115,8 +118,6 @@ function synthetic() {
 }
 
 // ---------- Groove MIDI Dataset sample ----------
-const SWING = new Set(['jazz', 'blues', 'neworleans']);
-const STRAIGHT = new Set(['rock', 'punk', 'pop', 'country', 'dance', 'funk', 'soul', 'hiphop', 'reggae', 'gospel', 'highlife', 'afrobeat', 'latin', 'afrocuban', 'middleeastern']);
 function gmd() {
   const dir = path.join(HERE, 'data/gmd');
   const kit = JSON.parse(fs.readFileSync(path.join(HERE, 'kits/td11.json'), 'utf8'));
@@ -125,6 +126,7 @@ function gmd() {
   const rows = lines.map(([file, drummer, style, bpm]) => {
     const { events } = readMidi(fs.readFileSync(path.join(dir, 'midi', file)));
     bpm = Number(bpm);
+    const label = swingLabel(style, events.filter(e => e.kind === 'note'), bpm);
     const barMs = 240000 / bpm;
     const notes = events.filter(e => e.kind === 'note' && e.t < BARS * barMs - 60000 / bpm / 4);
     const tr = E.transcribe({ events: notes, kitMap: kit, tempo: { bpm, beatsPerBar: 4 }, bars: BARS });
@@ -132,7 +134,7 @@ function gmd() {
     const cells = tr.bars.reduce((s, b) => s + Object.values(b.tracks).join('').replace(/\./g, '').length, 0);
     const full = tr.bars.filter(b => b.kind === 'full');
     const main = style.split('/')[0];
-    return { file, style: main, bpm, grid: tr.feel.grid, notes: notes.length, kept: tr.clean.kept,
+    return { file, style: main, label, bpm, grid: tr.feel.grid, notes: notes.length, kept: tr.clean.kept,
       tempoErr: Math.abs(tr.tempo.bpmPlayed - bpm), fitMs: median(tr.hits.map(h => Math.abs(h.res))),
       onGrid: mean(tr.hits.map(h => +(Math.abs(h.res) < 0.25 * stepMs))), cellsPerHit: cells / (tr.hits.length || 1),
       consistent: full.length ? mean(full.map(b => +(b.diffs.length <= 2))) : 0,
@@ -140,18 +142,35 @@ function gmd() {
   });
   const metrics = {};
   const add = (key, label, value, better, tol) => { metrics[key] = { label, value, better, tol }; };
-  const sw = rows.filter(r => SWING.has(r.style)), st = rows.filter(r => STRAIGHT.has(r.style));
+  const sw = rows.filter(r => r.label === 'swing'), st = rows.filter(r => r.label === 'straight');
   add('gmd.tempoErrBpm', 'Tempo error vs the click (BPM)', mean(rows.map(r => r.tempoErr)), 'lower', 0.05);
   add('gmd.fitMs', 'Typical distance from the grid (ms)', mean(rows.map(r => r.fitMs)), 'lower', 0.2);
   add('gmd.onGrid', 'Notes that sit clearly on the chosen grid', mean(rows.map(r => r.onGrid)), 'higher', 0.002);
   add('gmd.kept', 'Notes kept (not thrown away as noise)', sum(rows, 'kept') / sum(rows, 'notes'), 'higher', 0.002);
   add('gmd.noCollisions', 'Notes that get their own grid cell', mean(rows.map(r => r.cellsPerHit)), 'higher', 0.002);
   add('gmd.consistent', 'Bars that match the core pattern (≤2 changes)', mean(rows.map(r => r.consistent)), 'higher', 0.005);
-  add('gmd.swingAsSwing', 'Jazz/blues/New Orleans read as triplets (proxy)', sw.length ? mean(sw.map(r => +r.swingRead)) : null, 'higher', 0.001);
-  add('gmd.straightAsStraight', 'Rock/funk/pop etc. read as straight (proxy)', st.length ? mean(st.map(r => +!r.swingRead)) : null, 'higher', 0.001);
+  add('gmd.swungRead', `Swung recordings read as swung (${sw.length})`, sw.length ? mean(sw.map(r => +r.swingRead)) : null, 'higher', 0.001);
+  add('gmd.straightRead', `Straight recordings read as straight (${st.length})`, st.length ? mean(st.map(r => +!r.swingRead)) : null, 'higher', 0.001);
   const byStyle = {};
   rows.forEach(r => { const s = byStyle[r.style] = byStyle[r.style] || { style: r.style, files: 0, grids: {} }; s.files++; s.grids[r.grid] = (s.grids[r.grid] || 0) + 1; });
   return { name: 'gmd', takes: rows.length, metrics, details: Object.values(byStyle) };
+}
+
+// ---------- swing on the full Groove MIDI Dataset (held-out half) ----------
+// Needs the full dataset: bench/fetch-gmd.sh downloads it (3 MB, not committed).
+function gmdSwing() {
+  if (!fs.existsSync(path.join(FULL_GMD, 'info.csv'))) return null;
+  const kit = JSON.parse(fs.readFileSync(path.join(HERE, 'kits/td11.json'), 'utf8'));
+  const rows = loadWindows(FULL_GMD).filter(w => w.heldOut).map(w => {
+    const tr = E.transcribe({ events: w.events, kitMap: kit, tempo: { bpm: w.bpm, beatsPerBar: 4 }, bars: SWING_BARS });
+    return { file: w.file, label: w.label, swingRead: tr.feel.grid === '8t' || tr.feel.grid === '16t' };
+  });
+  const metrics = {};
+  const add = (key, label, value, better, tol) => { metrics[key] = { label, value, better, tol }; };
+  const sw = rows.filter(r => r.label === 'swing'), st = rows.filter(r => r.label === 'straight');
+  add('gmdSwing.swingAsSwing', `Swung 8-bar takes read as swung (${sw.length} takes, ${new Set(sw.map(r => r.file)).size} recordings)`, mean(sw.map(r => +r.swingRead)), 'higher', 0.001);
+  add('gmdSwing.straightAsStraight', `Straight 8-bar takes read as straight (${st.length} takes, ${new Set(st.map(r => r.file)).size} recordings)`, mean(st.map(r => +!r.swingRead)), 'higher', 0.001);
+  return { name: 'gmd-swing (held out, never used for tuning)', takes: rows.length, metrics, details: [] };
 }
 
 // ---------- Ranjan's takes ----------
@@ -188,7 +207,8 @@ function takes() {
 }
 
 // ---------- run, compare, report ----------
-const suites = [synthetic(), gmd(), takes()];
+const suites = [synthetic(), gmd(), gmdSwing(), takes()].filter(Boolean);
+if (suites.length < 4) console.log('(Swing test on the full Groove MIDI Dataset skipped: run bench/fetch-gmd.sh once to download it.)\n');
 const all = Object.assign({}, ...suites.map(s => s.metrics));
 const basePath = path.join(HERE, 'baseline.json');
 const baseline = fs.existsSync(basePath) ? JSON.parse(fs.readFileSync(basePath, 'utf8')) : null;
@@ -212,9 +232,9 @@ suites.forEach(s => {
 const syn = suites[0];
 if (syn.details.length) { md.push('### Synthetic grooves with mistakes', '', '| Groove | Takes with a mistake (of 9) | Feel wrong | Core wrong | Wrong notes | Grid read |', '|---|---|---|---|---|---|'); syn.details.forEach(d => md.push(`| ${d.groove} | ${d.takes} | ${d.feelWrong} | ${d.coreWrong} | ${d.wrongNotes} | ${d.grids.join(', ') || '–'} |`)); md.push(''); }
 md.push('### Groove MIDI sample: grid read per style', '', '| Style | Files | Grids |', '|---|---|---|');
-suites[1].details.forEach(d => md.push(`| ${d.style} | ${d.files} | ${Object.entries(d.grids).map(([g, n]) => `${E.GRIDS[g].label}: ${n}`).join(', ')} |`));
+suites.find(x => x.name === 'gmd').details.forEach(d => md.push(`| ${d.style} | ${d.files} | ${Object.entries(d.grids).map(([g, n]) => `${E.GRIDS[g].label}: ${n}`).join(', ')} |`));
 md.push('', '### Your takes', '', '| Take | Grid | Confirmed reading | Notes vs meant |', '|---|---|---|---|');
-suites[2].details.forEach(d => md.push(`| ${d.file} | ${E.GRIDS[d.grid].label} | ${d.approvedOk == null ? '–' : d.approvedOk ? 'same' : 'CHANGED'} | ${d.intended ? pct(f1(d)) : 'not labelled yet'} |`));
+suites.find(x => x.name === 'takes').details.forEach(d => md.push(`| ${d.file} | ${E.GRIDS[d.grid].label} | ${d.approvedOk == null ? '–' : d.approvedOk ? 'same' : 'CHANGED'} | ${d.intended ? pct(f1(d)) : 'not labelled yet'} |`));
 md.push('');
 
 const resDir = path.join(HERE, 'results');

@@ -2,7 +2,10 @@
 // out: the old js/analysis.js + js/summary.js (from git, at the commit given)
 // and the new ones (using engine/) must give identical results on Ranjan's
 // real take and on hundreds of synthetic takes, for every grid setting.
-//   node tests/equivalence.js [old-commit]   (default d6a628c)
+//   node tests/equivalence.js [old-commit]   (default HEAD: compares your uncommitted changes)
+// d6a628c is the last version before the engine existed. Use it to check a
+// pure tidy-up; after a deliberate improvement, the changed readings listed
+// here should be exactly the ones you meant to change.
 'use strict';
 const { execSync } = require('child_process');
 const fs = require('fs');
@@ -10,10 +13,11 @@ const path = require('path');
 const { loadApp, ENGINE_FILES, ROOT } = require('./load-app');
 const { perform } = require('../bench/lib/synth');
 
-const OLD = process.argv[2] || 'd6a628c';
-const git = f => execSync(`git show ${OLD}:${f}`, { cwd: ROOT, encoding: 'utf8' });
+const OLD = process.argv[2] || 'HEAD';
+const git = f => { try { return execSync(`git show ${OLD}:${f}`, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; } };
 const base = ['js/kit.js', 'js/kitmap.js', 'js/grooves.js'];
-const oldApp = loadApp([...base, 'js/analysis.js', 'js/summary.js'], { 'js/analysis.js': git('js/analysis.js'), 'js/summary.js': git('js/summary.js') });
+const oldEngine = ENGINE_FILES.filter(f => git(f) != null);
+const oldApp = loadApp([...base, ...oldEngine, 'js/analysis.js', 'js/summary.js'], Object.fromEntries([...oldEngine, 'js/analysis.js', 'js/summary.js'].map(f => [f, git(f)])));
 const newApp = loadApp([...base, ...ENGINE_FILES, 'js/analysis.js', 'js/summary.js']);
 
 // Same shape as the app: hits whose zone is missing are resolved with the kit map on load.
@@ -38,7 +42,8 @@ function view(take, r, s) {
 const cases = [];
 const takesDir = path.join(ROOT, 'bench/data/takes');
 fs.readdirSync(takesDir).filter(f => f.endsWith('.json') && f !== 'labels.json').forEach(f => cases.push({ name: f, take: JSON.parse(fs.readFileSync(path.join(takesDir, f), 'utf8')) }));
-oldApp.DrumGrooves.LIBRARY.forEach((g, gi) => ['tight', 'human', 'sloppy'].forEach((profile, pi) => [1, 2].forEach(seed => {
+const extra = JSON.parse(fs.readFileSync(path.join(ROOT, 'bench/data/grooves-extra.json'), 'utf8')).grooves;
+oldApp.DrumGrooves.LIBRARY.concat(extra).forEach((g, gi) => ['tight', 'human', 'sloppy'].forEach((profile, pi) => [1, 2].forEach(seed => {
   const { take } = perform(g, { profile, seed: seed * 100 + gi * 7 + pi, bars: 4 });
   cases.push({ name: `${g.id}/${profile}/${seed}`, take });
   // As a play-along take too (the player's part = hi-hat, or everything).
@@ -49,6 +54,7 @@ oldApp.DrumGrooves.LIBRARY.forEach((g, gi) => ['tight', 'human', 'sloppy'].forEa
 })));
 
 let fails = 0, runs = 0;
+const changed = new Set();
 cases.forEach(c => ['auto', '8', '16', '8t', '16t'].forEach(grid => [0, 20].forEach(latencyMs => {
   const a = prep(oldApp, c.take), b = prep(newApp, c.take);
   const ra = oldApp.DrumAnalysis.analyze(a, { grid, latencyMs });
@@ -57,8 +63,8 @@ cases.forEach(c => ['auto', '8', '16', '8t', '16t'].forEach(grid => [0, 20].forE
   const vb = view(b, rb, rb && newApp.DrumSummary.build(b, rb));
   runs++;
   if (va !== vb) {
-    fails++;
-    if (fails <= 3) {
+    fails++; changed.add(c.name);
+    if (fails <= 3 && process.argv.includes('--show')) {
       console.log(`DIFFERENT: ${c.name} grid=${grid} latency=${latencyMs}`);
       let k = 0; while (k < va.length && va[k] === vb[k]) k++;
       console.log('  old: …' + String(va).slice(Math.max(0, k - 150), k + 150));
@@ -66,5 +72,6 @@ cases.forEach(c => ['auto', '8', '16', '8t', '16t'].forEach(grid => [0, 20].forE
     }
   }
 })));
-console.log(`${runs - fails} of ${runs} readings identical (${cases.length} takes × 5 grid settings × 2 latencies).`);
+console.log(`${runs - fails} of ${runs} readings identical to ${OLD} (${cases.length} takes × 5 grid settings × 2 latencies).`);
+if (changed.size) console.log(`Takes whose reading changed (--show for details):\n  ${[...changed].join('\n  ')}`);
 process.exit(fails ? 1 : 0);

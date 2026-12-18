@@ -17,7 +17,7 @@
   // Bump VERSION for any change that can change a transcription.
   // Bump FORMAT_VERSION only when the output's shape changes.
   E.NAME = 'drum-transcriber';
-  E.VERSION = '0.1.0';
+  E.VERSION = '0.2.0';
   E.FORMAT = 'drum-transcription';
   E.FORMAT_VERSION = 1;
 

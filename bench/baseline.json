@@ -1,40 +1,40 @@
 {
- "engine": "0.1.0",
+ "engine": "0.2.0",
  "formatVersion": 1,
  "metrics": {
   "synthetic.noteF1": {
    "label": "Notes right (F1, all takes)",
-   "value": 0.9926767676767677,
+   "value": 0.9997474747474747,
    "better": "higher",
    "tol": 0.002
   },
   "synthetic.noteF1.tight": {
    "label": "Notes right (F1), tight player",
-   "value": 0.9888888888888889,
+   "value": 1,
    "better": "higher",
    "tol": 0.002
   },
   "synthetic.noteF1.human": {
    "label": "Notes right (F1), human player",
-   "value": 0.9939393939393939,
+   "value": 1,
    "better": "higher",
    "tol": 0.002
   },
   "synthetic.noteF1.sloppy": {
    "label": "Notes right (F1), sloppy player",
-   "value": 0.9952020202020202,
+   "value": 0.9992424242424243,
    "better": "higher",
    "tol": 0.002
   },
   "synthetic.feel": {
    "label": "Feel right (8ths / 16ths / triplets)",
-   "value": 0.9523809523809523,
+   "value": 1,
    "better": "higher",
    "tol": 0.001
   },
   "synthetic.core": {
    "label": "Core pattern exactly right",
-   "value": 0.9523809523809523,
+   "value": 1,
    "better": "higher",
    "tol": 0.001
   },
@@ -46,37 +46,37 @@
   },
   "synthetic.dynamics": {
    "label": "Accent / ghost / normal right",
-   "value": 0.8733146781989316,
+   "value": 0.8739580702197525,
    "better": "higher",
    "tol": 0.002
   },
   "synthetic.timingErrMs": {
    "label": "Timing error vs truth (ms, lower is better)",
-   "value": 0.6039219875031245,
+   "value": 0.0558188191230235,
    "better": "lower",
    "tol": 0.2
   },
   "synthetic.tempoErrBpm": {
    "label": "Tempo error (BPM, lower is better)",
-   "value": 0.03755489311252359,
+   "value": 0.033690165651820425,
    "better": "lower",
    "tol": 0.05
   },
   "gmd.tempoErrBpm": {
    "label": "Tempo error vs the click (BPM)",
-   "value": 0.09875640838658852,
+   "value": 0.09785326239834626,
    "better": "lower",
    "tol": 0.05
   },
   "gmd.fitMs": {
    "label": "Typical distance from the grid (ms)",
-   "value": 12.326753995792766,
+   "value": 12.193938495726798,
    "better": "lower",
    "tol": 0.2
   },
   "gmd.onGrid": {
    "label": "Notes that sit clearly on the chosen grid",
-   "value": 0.8936823941168142,
+   "value": 0.8940531283981353,
    "better": "higher",
    "tol": 0.002
   },
@@ -88,25 +88,37 @@
   },
   "gmd.noCollisions": {
    "label": "Notes that get their own grid cell",
-   "value": 0.9670315464814507,
+   "value": 0.96734541967668,
    "better": "higher",
    "tol": 0.002
   },
   "gmd.consistent": {
    "label": "Bars that match the core pattern (≤2 changes)",
-   "value": 0.2700066137566138,
+   "value": 0.26630291005291007,
    "better": "higher",
    "tol": 0.005
   },
-  "gmd.swingAsSwing": {
-   "label": "Jazz/blues/New Orleans read as triplets (proxy)",
-   "value": 0.25,
+  "gmd.swungRead": {
+   "label": "Swung recordings read as swung (2)",
+   "value": 1,
    "better": "higher",
    "tol": 0.001
   },
-  "gmd.straightAsStraight": {
-   "label": "Rock/funk/pop etc. read as straight (proxy)",
-   "value": 0.9130434782608695,
+  "gmd.straightRead": {
+   "label": "Straight recordings read as straight (29)",
+   "value": 1,
+   "better": "higher",
+   "tol": 0.001
+  },
+  "gmdSwing.swingAsSwing": {
+   "label": "Swung 8-bar takes read as swung (33 takes, 7 recordings)",
+   "value": 1,
+   "better": "higher",
+   "tol": 0.001
+  },
+  "gmdSwing.straightAsStraight": {
+   "label": "Straight 8-bar takes read as straight (422 takes, 107 recordings)",
+   "value": 1,
    "better": "higher",
    "tol": 0.001
   },
