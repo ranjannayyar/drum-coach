@@ -26,7 +26,17 @@
 
   // ---------- storage: chat + variations per take ----------
   function loadAll() { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { return {}; } }
-  function data() { const all = loadAll(); return all[take.id] || { chat: [], variations: [], pending: '' }; }
+  function data() {
+    const all = loadAll();
+    const d = all[take.id] || { chat: [], variations: [], pending: '' };
+    // Suggestions saved before "keep every part you played" get the missing parts put back once.
+    let changed = false;
+    const fix = v => { if (v && v.groove && !v.checked) { restoreParts(v, []); changed = true; } };
+    d.variations.forEach(fix);
+    d.chat.forEach(m => (m.grooves || []).forEach(fix));
+    if (changed) { all[take.id] = d; try { localStorage.setItem(STORE, JSON.stringify(all)); } catch (e) { /* full */ } }
+    return d;
+  }
   function save(d) {
     const all = loadAll(); all[take.id] = d;
     try { localStorage.setItem(STORE, JSON.stringify(all)); }
@@ -290,14 +300,19 @@ Rules:
     });
     const errs = Object.keys(tracks).length ? G.validate(g) : ['no tracks'];
     if (errs.length) return { error: `${g.name}: ${errs[0]}` };
-    // Any part of the player's own pattern the coach left out (without saying so) is put back.
-    const dropped = new Set(Array.isArray(v.dropped) ? v.dropped : []);
+    const out = { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '' };
+    restoreParts(out, Array.isArray(v.dropped) ? v.dropped : []);
+    return out;
+  }
+  // Any part of the player's own pattern the coach left out (without saying so) is put back.
+  function restoreParts(v, droppedList) {
+    const g = v.groove, dropped = new Set(droppedList);
     const mine = reshape(summary.groove, g.stepsPerBeat, g.bars);
-    const kept = [];
+    v.kept = v.kept || [];
     Object.entries(mine.tracks).forEach(([t, str]) => {
-      if (!g.tracks[t] && !dropped.has(t)) { g.tracks[t] = str; kept.push(S.TRACK_NAME[t].toLowerCase()); }
+      if (!g.tracks[t] && !dropped.has(t)) { g.tracks[t] = str; v.kept.push(S.TRACK_NAME[t].toLowerCase()); }
     });
-    return { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '', kept };
+    v.checked = true;
   }
   // Groove blocks in a chat answer.
   const GROOVE_BLOCK = /```groove\s*([\s\S]*?)```/g;
