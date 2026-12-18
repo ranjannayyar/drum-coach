@@ -1,0 +1,13 @@
+{
+  "name": "drum-coach",
+  "private": true,
+  "description": "Personal AI drum coach for an electronic kit. The app itself needs no install: see README.md.",
+  "scripts": {
+    "test": "node bench/run.js --check",
+    "changes": "node tests/equivalence.js",
+    "fetch-gmd": "sh bench/fetch-gmd.sh",
+    "tune-swing": "node bench/tune-swing.js",
+    "bench": "node bench/run.js",
+    "bench:save": "node bench/run.js --save-baseline"
+  }
+}

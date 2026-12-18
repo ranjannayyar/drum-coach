@@ -1,0 +1,16 @@
+{
+  "about": "What each of Ranjan's exported takes should read as. approvedCore = a reading Ranjan confirmed is right (the core pattern, one bar, in the grid given by approvedStepsPerBeat). intended = what he meant to play, in the app's groove format (optional). Play-along takes need no entry: their groove is the answer.",
+  "takes": {
+    "2026-12-15-90bpm.json": {
+      "kitMap": "presets/mps850.json",
+      "note": "First recorded take (90 BPM). Reading confirmed by Ranjan on 2026-12-18 (app v2026-12-18.5). What he meant to play is not written down yet.",
+      "approvedStepsPerBeat": 4,
+      "approvedCore": {
+        "hihat":     "x... x... x.g. x...",
+        "snare_rim": ".... x..x .g.. x...",
+        "kick":      "x... .... ..x. ...."
+      },
+      "intended": null
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "about": "Extra written grooves for the synthetic benchmark, harder than the app's starter library: swing, ghost notes, syncopated and open hi-hats. Written for this project (not copied from any book).",
+  "grooves": [
+    { "id": "swing-ride", "name": "Swing ride with foot hi-hat", "bpm": 120, "beatsPerBar": 4, "stepsPerBeat": 3, "bars": 1,
+      "tracks": { "ride": "x.. x.x x.. x.x", "hh_pedal": "... x.. ... x..", "kick": "x.. ... ... ..." } },
+    { "id": "half-time-shuffle", "name": "Half-time shuffle with ghosts", "bpm": 80, "beatsPerBar": 4, "stepsPerBeat": 3, "bars": 1,
+      "tracks": { "hihat": "x.x x.x x.x x.x", "snare": ".g. .g. x.. .g.", "kick": "x.. ..x ... ..x" } },
+    { "id": "bossa", "name": "Bossa-style cross-stick", "bpm": 110, "beatsPerBar": 4, "stepsPerBeat": 4, "bars": 2,
+      "tracks": { "hihat": "x.x. x.x. x.x. x.x. x.x. x.x. x.x. x.x.", "snare_rim": "x..x ..x. ..x. .x.. x..x ..x. ..x. .x..", "kick": "x..x x..x x..x x..x x..x x..x x..x x..x" } },
+    { "id": "linear-funk", "name": "Linear 16th funk", "bpm": 90, "beatsPerBar": 4, "stepsPerBeat": 4, "bars": 1,
+      "tracks": { "hihat": ".x.x .x.. .x.x ..x.", "snare": "..g. x..g ..g. x...", "kick": "x... ..x. x... .x.x" } },
+    { "id": "syncopated-opens", "name": "Syncopated 16th hats with opens", "bpm": 95, "beatsPerBar": 4, "stepsPerBeat": 4, "bars": 1,
+      "tracks": { "hihat": "x.xo .xx. x.xo .xX.", "snare": ".... x... .... x...", "kick": "x..x ..x. x... ..x." } },
+    { "id": "ghost-funk", "name": "Ghost-note funk, accented hats", "bpm": 92, "beatsPerBar": 4, "stepsPerBeat": 4, "bars": 1,
+      "tracks": { "hihat": "X.x. X.x. X.x. X.x.", "snare": ".g.. x.gg .g.g x..g", "kick": "x..x ..x. .x.. ..x." } }
+  ]
+}

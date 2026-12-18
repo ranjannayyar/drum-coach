@@ -1,0 +1,314 @@
+{
+  "id": "1797378882069",
+  "createdAt": "2026-12-15T23:54:42.069Z",
+  "bpm": 90,
+  "beatsPerBar": 4,
+  "countInBeats": 4,
+  "bars": 5,
+  "hits": [
+    {
+      "t": 13.6,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 84,
+      "openness": 0
+    },
+    {
+      "t": 47.1,
+      "note": 42,
+      "zone": "hh_closed",
+      "velocity": 82,
+      "openness": 0
+    },
+    {
+      "t": 681.7,
+      "note": 22,
+      "zone": null,
+      "velocity": 98,
+      "openness": 0
+    },
+    {
+      "t": 688.8,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 74,
+      "openness": 0
+    },
+    {
+      "t": 1331.1,
+      "note": 22,
+      "zone": null,
+      "velocity": 112,
+      "openness": 0
+    },
+    {
+      "t": 1675.5,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 77,
+      "openness": 0
+    },
+    {
+      "t": 2007.3,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 88,
+      "openness": 0
+    },
+    {
+      "t": 2007.3,
+      "note": 22,
+      "zone": null,
+      "velocity": 110,
+      "openness": 0
+    },
+    {
+      "t": 2658.4,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 81,
+      "openness": 0
+    },
+    {
+      "t": 2673.7,
+      "note": 22,
+      "zone": null,
+      "velocity": 106,
+      "openness": 0
+    },
+    {
+      "t": 3330.3,
+      "note": 22,
+      "zone": null,
+      "velocity": 108,
+      "openness": 0
+    },
+    {
+      "t": 3338.4,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 88,
+      "openness": 0
+    },
+    {
+      "t": 3990.6,
+      "note": 22,
+      "zone": null,
+      "velocity": 120,
+      "openness": 0
+    },
+    {
+      "t": 4323.4,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 93,
+      "openness": 0
+    },
+    {
+      "t": 4642,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 92,
+      "openness": 0
+    },
+    {
+      "t": 4643.1,
+      "note": 22,
+      "zone": null,
+      "velocity": 124,
+      "openness": 0
+    },
+    {
+      "t": 4991.4,
+      "note": 42,
+      "zone": "hh_closed",
+      "velocity": 82,
+      "openness": 0
+    },
+    {
+      "t": 5134.8,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 70,
+      "openness": 0
+    },
+    {
+      "t": 5268.5,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 87,
+      "openness": 0
+    },
+    {
+      "t": 5290.5,
+      "note": 22,
+      "zone": null,
+      "velocity": 110,
+      "openness": 0
+    },
+    {
+      "t": 5952.2,
+      "note": 22,
+      "zone": null,
+      "velocity": 122,
+      "openness": 0
+    },
+    {
+      "t": 5960.2,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 96,
+      "openness": 0
+    },
+    {
+      "t": 6426.8,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 64,
+      "openness": 0
+    },
+    {
+      "t": 6574.1,
+      "note": 22,
+      "zone": null,
+      "velocity": 112,
+      "openness": 0
+    },
+    {
+      "t": 6722.4,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 54,
+      "openness": 0
+    },
+    {
+      "t": 6877.8,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 84,
+      "openness": 0
+    },
+    {
+      "t": 6886.6,
+      "note": 22,
+      "zone": null,
+      "velocity": 80,
+      "openness": 0
+    },
+    {
+      "t": 7230.3,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 98,
+      "openness": 0
+    },
+    {
+      "t": 7234.5,
+      "note": 22,
+      "zone": null,
+      "velocity": 127,
+      "openness": 0
+    },
+    {
+      "t": 7880.5,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 87,
+      "openness": 0
+    },
+    {
+      "t": 7907.8,
+      "note": 22,
+      "zone": null,
+      "velocity": 110,
+      "openness": 0
+    },
+    {
+      "t": 8580.3,
+      "note": 22,
+      "zone": null,
+      "velocity": 127,
+      "openness": 0
+    },
+    {
+      "t": 8583.9,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 92,
+      "openness": 0
+    },
+    {
+      "t": 9051.7,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 66,
+      "openness": 0
+    },
+    {
+      "t": 9199.9,
+      "note": 22,
+      "zone": null,
+      "velocity": 110,
+      "openness": 0
+    },
+    {
+      "t": 9361.3,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 60,
+      "openness": 0
+    },
+    {
+      "t": 9524.4,
+      "note": 22,
+      "zone": null,
+      "velocity": 80,
+      "openness": 0
+    },
+    {
+      "t": 9533.5,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 99,
+      "openness": 0
+    },
+    {
+      "t": 9897.7,
+      "note": 40,
+      "zone": "snare_rim",
+      "velocity": 106,
+      "openness": 0
+    },
+    {
+      "t": 9902.8,
+      "note": 22,
+      "zone": null,
+      "velocity": 127,
+      "openness": 0
+    },
+    {
+      "t": 10526.2,
+      "note": 36,
+      "zone": "kick",
+      "velocity": 87,
+      "openness": 0
+    },
+    {
+      "t": 10536.5,
+      "note": 22,
+      "zone": null,
+      "velocity": 126,
+      "openness": 0
+    }
+  ],
+  "cc": [
+    {
+      "t": -2924.7,
+      "value": 127
+    },
+    {
+      "t": 12225.5,
+      "value": 114
+    }
+  ]
+}

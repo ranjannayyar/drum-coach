@@ -6,130 +6,33 @@
   'use strict';
   const AN = window.DrumAnalysis;
   const G = window.DrumGrooves;
-
-  const TRACK_ORDER = ['crash1', 'crash2', 'ride', 'ride_bell', 'hihat', 'hh_pedal', 'tom1', 'tom2', 'tom3', 'tom4', 'snare', 'snare_rim', 'kick'];
-  const TRACK_NAME = { crash1: 'Crash 1', crash2: 'Crash 2', ride: 'Ride', ride_bell: 'Ride bell', hihat: 'Hi-hat', hh_pedal: 'Hi-hat foot',
-    tom1: 'Tom 1', tom2: 'Tom 2', tom3: 'Tom 3', tom4: 'Floor tom', snare: 'Snare', snare_rim: 'Snare rim', kick: 'Kick' };
-  const PER_BEAT = { 8: 2, 16: 4, '8t': 3, '16t': 6 };
-  const COUNT = { 2: ['', '&'], 3: ['', 'trip', 'let'], 4: ['', 'e', '&', 'a'], 6: ['', 'ta', 'ki', '&', 'ta', 'ki'] };
-
-  const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-  const sd = a => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
-  const median = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+  const EN = window.DrumEngine;
+  const { TRACK_ORDER, TRACK_NAME, COUNT, countName } = EN;
   const signed = ms => `${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${Math.abs(Math.round(ms))} ms`;
 
-  // Which groove track a hit belongs to, and its hi-hat character (x closed, h half, o open).
-  function trackOf(h) {
-    const z = h.zone;
-    if (z === 'hh_closed' || z === 'hh_open') {
-      const o = h.hit.openness;
-      const open = z === 'hh_open' || (o != null && o >= 0.5);
-      return { track: 'hihat', ch: open ? 'o' : o != null && o >= 0.25 ? 'h' : 'x' };
-    }
-    return { track: z, ch: 'x' };
-  }
-
-  // Name a step in counting language: "3 &", "2 e", "4".
-  function countName(stepInBar, spb) {
-    const beat = Math.floor(stepInBar / spb) + 1, sub = stepInBar % spb;
-    return COUNT[spb] && COUNT[spb][sub] ? `${beat} ${COUNT[spb][sub]}` : String(beat);
-  }
-
+  // The bars, core pattern and labels come from the transcription engine
+  // (engine/), via the analysis. This file writes them out for people and the AI.
   function build(take, analysis) {
     if (!analysis || !analysis.hits.length) return null;
-    const spb = PER_BEAT[analysis.grid];
-    const bpb = take.beatsPerBar;
-    const n = spb * bpb;
-
-    // Loudness per track decides accents (X) and ghost notes (g).
-    const velsByTrack = {};
-    analysis.hits.forEach(h => { const { track } = trackOf(h); (velsByTrack[track] = velsByTrack[track] || []).push(h.velocity); });
-    const medVel = Object.fromEntries(Object.entries(velsByTrack).map(([k, v]) => [k, median(v)]));
-    const dyn = (track, ch, vel) => {
-      const m = medVel[track];
-      const loud = vel >= m + 16 && vel >= 90;
-      const soft = vel <= m - 25 || vel < 40;
-      if (loud) return ch === 'o' ? 'O' : ch === 'x' ? 'X' : ch;
-      if (soft && ch === 'x' && (track === 'snare' || track === 'hihat' || track === 'snare_rim')) return 'g';
-      return ch;
-    };
-
-    const lastBar = Math.max(take.bars || 0, ...analysis.hits.map(h => h.bar));
-    const bars = [];
-    for (let b = 1; b <= lastBar; b++) bars.push({ bar: b, cells: {}, hits: [] });
-    analysis.hits.forEach(h => {
-      const bar = bars[h.bar - 1];
-      if (!bar) return;
-      const stepInBar = (h.beat - 1) * spb + h.sub;
-      const { track, ch } = trackOf(h);
-      const key = track + ':' + stepInBar;
-      const prev = bar.cells[key];
-      if (!prev || h.velocity > prev.velocity) bar.cells[key] = { track, step: stepInBar, ch: dyn(track, ch, h.velocity), velocity: h.velocity };
-      bar.hits.push(Object.assign({ track, stepInBar }, h));
-    });
-
-    const tracks = TRACK_ORDER.filter(t => velsByTrack[t]);
-    bars.forEach(bar => {
-      bar.tracks = {};
-      tracks.forEach(t => {
-        const s = Array(n).fill('.');
-        Object.values(bar.cells).forEach(c => { if (c.track === t) s[c.step] = c.ch; });
-        bar.tracks[t] = s.join('');
-      });
-      const offs = bar.hits.map(h => h.off);
-      bar.n = bar.hits.length;
-      bar.meanOff = mean(offs); bar.sdOff = sd(offs);
-      bar.velMean = mean(bar.hits.map(h => h.velocity));
-      bar.byTrack = {};
-      tracks.forEach(t => {
-        const list = bar.hits.filter(h => h.track === t);
-        if (list.length) bar.byTrack[t] = { meanOff: mean(list.map(h => h.off)), vel: mean(list.map(h => h.velocity)), n: list.length };
-      });
-      // The worst-timed notes in the bar, named by count.
-      bar.worst = bar.hits.filter(h => Math.abs(h.off) > AN.FLAG_MS).sort((a, b) => Math.abs(b.off) - Math.abs(a.off)).slice(0, 3)
-        .map(h => ({ track: h.track, count: countName(h.stepInBar, spb), off: h.off }));
-    });
-
-    // A bar is "full" if it isn't just a closing hit (e.g. one crash on the next downbeat).
-    const full = bars.filter(b => b.n >= Math.max(3, bpb));
-    const partial = bars.filter(b => b.n > 0 && b.n < Math.max(3, bpb));
-
-    // Your core pattern: each step played in at least half of the full bars.
-    const core = {};
-    tracks.forEach(t => {
-      const s = Array(n).fill('.');
-      for (let i = 0; i < n; i++) {
-        const chars = full.map(b => b.tracks[t][i]).filter(c => c !== '.');
-        if (full.length && chars.length >= full.length / 2) {
-          const counts = {};
-          chars.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
-          s[i] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
-        }
-      }
-      if (s.some(c => c !== '.')) core[t] = s.join('');
-    });
-    const coreTracks = TRACK_ORDER.filter(t => core[t]);
-    const isHit = c => c && c !== '.';
-    full.concat(partial).forEach(bar => {
-      bar.diffs = [];
-      tracks.forEach(t => {
-        const a = core[t] || '.'.repeat(n), b = bar.tracks[t];
-        for (let i = 0; i < n; i++) {
-          if (isHit(a[i]) && !isHit(b[i])) bar.diffs.push(`no ${TRACK_NAME[t].toLowerCase()} on ${countName(i, spb)}`);
-          else if (!isHit(a[i]) && isHit(b[i])) bar.diffs.push(`extra ${TRACK_NAME[t].toLowerCase()} on ${countName(i, spb)}`);
-          else if (t === 'hihat' && isHit(a[i]) && /[oO]/.test(a[i]) !== /[oO]/.test(b[i])) bar.diffs.push(`hi-hat ${/[oO]/.test(b[i]) ? 'open' : 'closed'} on ${countName(i, spb)}`);
-        }
-      });
-      bar.matchesCore = bar.diffs.length === 0;
-    });
-
+    const tr = analysis.transcription;
+    const spb = tr.feel.stepsPerBeat;
+    const n = tr.feel.stepsPerBar;
+    const tracks = tr.pattern.allTracks;
+    const bars = tr.bars.map(b => Object.assign({}, b, {
+      hits: b.hits.map(k => Object.assign({ track: tr.hits[k].track, stepInBar: tr.hits[k].stepInBar }, analysis.hits[k])),
+      diffs: b.diffs ? b.diffs.map(d => d.text) : undefined,
+    }));
+    const full = bars.filter(b => b.kind === 'full');
+    const partial = bars.filter(b => b.kind === 'partial');
+    const core = tr.pattern.core;
+    const coreTracks = tr.pattern.tracks;
     const groove = {
       id: 'take-' + take.id, name: 'What you played', style: 'From your take', bpm: take.bpm,
-      beatsPerBar: bpb, stepsPerBeat: spb, bars: 1, level: 0,
+      beatsPerBar: take.beatsPerBar, stepsPerBeat: spb, bars: 1, level: 0,
       focus: `Your core pattern from the take on ${new Date(take.createdAt).toLocaleString()}.`,
       tracks: Object.fromEntries(coreTracks.map(t => [t, core[t]])),
     };
-    const s = { take, analysis, spb, n, tracks, bars, full, partial, core, coreTracks, groove };
+    const s = { take, analysis, transcription: tr, spb, n, tracks, bars, full, partial, core, coreTracks, groove };
     s.text = describe(s);
     return s;
   }

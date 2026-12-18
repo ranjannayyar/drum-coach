@@ -21,6 +21,16 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 | 7 | **Memory and progress** — takes and goals saved between sessions so the coach knows your history | Coach refers back to earlier sessions | not started (discuss first) |
 | 8 | **Later** — pattern detection, voice, notation, multi-user | | |
 
+## How it's built
+
+- `engine/`: the **transcription engine**. Raw MIDI hits in, a structured transcription out
+  (clean → pulse → feel → hit labels → pattern). The app's timing report, *What I heard* and
+  the AI coach all read from it. See [engine/README.md](engine/README.md).
+- `bench/`: the **benchmark** that scores the engine against takes with known answers
+  (simulated drummers, Google's Groove MIDI Dataset, your own exported takes). See
+  [bench/README.md](bench/README.md). Run `npm test` (Node 18+) before shipping an engine change.
+- `js/`: the app (screens, recording, playback, AI coach).
+
 ## Run it on a Mac
 
 You need **Google Chrome** (Safari has no Web MIDI).
