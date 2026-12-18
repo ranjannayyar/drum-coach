@@ -1,0 +1,10 @@
+{
+  "name": "drum-coach",
+  "private": true,
+  "description": "Personal AI drum coach for an electronic kit. The app itself needs no install: see README.md.",
+  "scripts": {
+    "test": "node tests/equivalence.js && node bench/run.js --check",
+    "bench": "node bench/run.js",
+    "bench:save": "node bench/run.js --save-baseline"
+  }
+}
