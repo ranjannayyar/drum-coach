@@ -16,7 +16,7 @@
     clickVol: $('#click-vol'), kitVol: $('#kit-vol'), monitor: $('#monitor'),
     recBtn: $('#rec-btn'), recStatus: $('#rec-status'), beatDots: $('#beat-dots'),
     latency: $('#latency-ms'), latencyBtn: $('#latency-btn'),
-    canvas: $('#timeline'), scroller: $('#timeline-scroll'), takes: $('#takes tbody'), takeTitle: $('#take-title'),
+    canvas: $('#timeline'), scroller: $('#timeline-scroll'), takes: $('#takes tbody'), takeTitle: $('#take-title'), takePlay: $('#take-play'),
   };
 
   const timeline = window.DrumTimeline.create(els.canvas, els.scroller);
@@ -277,7 +277,21 @@
     renderTakes();
   }
 
+  // The play button next to the take's title (the takes list is far down the page).
+  function renderTakePlay() {
+    if (!els.takePlay) return;
+    const playing = !!(play && selected && play.take.id === selected.id);
+    els.takePlay.hidden = !selected || mode === 'recording';
+    els.takePlay.textContent = playing ? '■ Stop' : '▶ Play this take';
+    els.takePlay.classList.toggle('playing', playing);
+  }
+  if (els.takePlay) els.takePlay.addEventListener('click', () => {
+    if (play && selected && play.take.id === selected.id) stopPlayback();
+    else if (selected) startPlayback(selected);
+  });
+
   function renderTakes() {
+    renderTakePlay();
     if (!takes.length) { els.takes.innerHTML = '<tr><td colspan="5" class="muted">No takes yet.</td></tr>'; return; }
     els.takes.innerHTML = takes.map(t => {
       const playing = play && play.take.id === t.id;
