@@ -87,6 +87,7 @@
   async function startRecording(opts = {}) {
     const check = !!opts.check, gv = opts.groove || null;
     stopPlayback();
+    if (window.DrumCoach) window.DrumCoach.stop();
     const ctx = await A.resume();
     A.setClickVolume(settings.clickVol); A.setKitVolume(settings.kitVol);
     const bpm = check ? 100 : gv ? gv.bpm : settings.bpm, beatSec = 60 / bpm;

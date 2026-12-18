@@ -15,10 +15,10 @@ The AI only explains, suggests what to practise next, and writes new grooves as 
 | 1 | **Hear the kit** — MIDI connection, calibration (pad → note map, hi-hat pedal CC4 range), live hit view | Every pad lights up correctly; the hi-hat meter follows the pedal; open/closed hi-hat is told apart | ✅ tested on the MPS-850 |
 | 2 | **Record a take** — start/stop, click track at a set BPM, take saved as data, played back with synthesised drum sounds on a grid | Record a take and replay it | ✅ tested on the MPS-850 |
 | 3 | **Timing report** — per-hit early/late vs the click, drift, velocity evenness, on a timeline; latency check | Rush on purpose and see it flagged | ✅ tested on the MPS-850 |
-| 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | ✅ built, awaiting kit test |
-| 5 | **AI coach v1** — send the take's stats to the model, get feedback plus a next exercise | Is the advice useful? | |
-| 6 | **AI creates grooves** — the coach writes variations/fills, you play them, the app compares | Full loop works | |
-| 7 | **Memory and progress** — takes and goals saved between sessions so the coach knows your history | Coach refers back to earlier sessions | |
+| 4 | **Groove playback** — load a groove from a simple text/JSON format, play it with drum samples, show it on a grid (hi-hat open/closed/pedal as separate articulations) | You recognise a basic rock beat and a syncopated hi-hat groove | ✅ built (the canned library turned out not to be what's needed; the coach builds on your own playing instead) |
+| 5 | **AI coach, features 1–3** — (1) *What I heard*: the take written out as your pattern, bar by bar; (2) chat with the coach about the take; (3) *Build on this*: small variations of your own pattern, before/after, to hear and play along with | Is the transcription right? Is the advice useful? Do the variations feel like yours? | ✅ built, awaiting kit test |
+| 6 | **Try and compare** — play a variation, the coach compares it with your original take | Full loop works | not started (discuss first) |
+| 7 | **Memory and progress** — takes and goals saved between sessions so the coach knows your history | Coach refers back to earlier sessions | not started (discuss first) |
 | 8 | **Later** — pattern detection, voice, notation, multi-user | | |
 
 ## Run it on a Mac
@@ -93,9 +93,16 @@ Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file
 
 `x` hit · `X` accent · `g` ghost · `.` rest · on `hihat`: `o`/`O` open, `h` half-open. `stepsPerBeat`: 4 = 16ths, 2 = 8ths, 3 = triplets. Tracks: kick, snare, snare_rim, hihat, hh_pedal, tom1–tom4, crash1, crash2, ride, ride_bell. This is the format the AI coach will write in Slice 6.
 
+## What to check in the AI coach test
+
+- [ ] Open **Coach settings** on the Record tab and paste an API key from console.anthropic.com (kept only in this browser).
+- [ ] Select a take. Under **What I heard**, is the grid the pattern you meant to play? Press **▶ Play it** to hear it. Open *Bar by bar* to see exactly what the coach reads.
+- [ ] Ask the coach a few questions (the quick buttons or your own). Are the answers specific to your take and useful?
+- [ ] Press **Suggest variations** (optionally type what you want to work on). Do they feel like small steps from your own pattern? Switch *Variation / Yours*, play both, then **● Play along & record** one.
+
 ## How it works
 
-Plain HTML/CSS/JavaScript, no build step and no dependencies.
+Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthropic SDK, bundled into `js/vendor/` (see its README).
 
 - `js/midi.js` — Web MIDI wrapper: note-on → `hit`, control change → `cc`, poly aftertouch → `aftertouch` (cymbal chokes).
 - `js/kit.js` — the zones you can hit (kick, snare head/rim, hi-hat closed/open/pedal, toms, crashes, ride/bell) and the on-screen layout. Until you calibrate, the built-in MPS-850 preset (`presets/mps850.json`, from Ranjan's kit) is used.
@@ -104,8 +111,10 @@ Plain HTML/CSS/JavaScript, no build step and no dependencies.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
 - `js/audio.js` — shared Web Audio context, the drum sounds and the click. Playback uses recorded acoustic samples from `samples/` (CC0 *Virtuosity Drums*, soft + hard layer per sound, hi-hat closed/half/open chosen by pedal position), with synthesised sounds as a fallback.
 - `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
-- `js/analysis.js` — timing analysis: nearest grid note (auto-picks 8ths, 16ths or triplets), early/late per hit, push/drag, consistency, tempo drift, velocity evenness, hi-hat accents by position.
+- `js/analysis.js` — timing analysis: nearest grid note (auto-picks 8ths, 16ths or triplets; the grid follows you if you drift, so a rushed beat is read as an early beat, not the 16th before it), early/late per hit, push/drag, consistency, tempo drift, velocity evenness, hi-hat accents by position.
 - `js/report.js` — the timing report UI and early/late chart.
 - `js/grooves.js` — the groove format, validation, and the starter library (15 grooves, levels 1–4, mostly hi-hat patterns).
 - `js/groovesui.js` — the Grooves tab: step grid, looped playback, muting parts, play-along recording.
+- `js/summary.js` — the coach's view of a take: what you played as groove notation (core pattern + each bar), with timing and loudness per bar. Pure code, no AI.
+- `js/coach.js` — the Coach panel: API key setting, chat about a take (Claude Opus 5.5, streaming), and *Build on this* variations (structured JSON output, validated before display). Chats and variations are saved per take in `localStorage` (`drumcoach.coach.v1`). Requests use server-side fallbacks, so a declined request is retried on a fallback model.
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

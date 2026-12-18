@@ -164,6 +164,7 @@
     if (name !== 'calibrate' || !calibration.isActive()) calibration.reset();
     if (name === 'record' && window.DrumRecorder) window.DrumRecorder.onShow();
     if (name !== 'grooves' && window.DrumGroovesUI) window.DrumGroovesUI.stop();
+    if (name !== 'record' && window.DrumCoach) window.DrumCoach.stop();
   }
   els.tabs.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
   document.addEventListener('click', e => {

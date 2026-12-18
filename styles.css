@@ -179,3 +179,51 @@ tr.changed td { color: var(--accent); }
 .groove-parts { display: flex; gap: 16px; flex-wrap: wrap; }
 .groove-parts label { display: inline-flex; gap: 6px; align-items: center; }
 @media (max-width: 900px) { .grooves-layout { grid-template-columns: 1fr; } }
+
+/* AI coach (Record tab) */
+.coach { margin: 18px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.coach h3 { margin: 0; }
+.coach h4 { margin: 0 0 6px; font-size: 15px; }
+.coach-headrow, .coach-subhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.coach-settings { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.coach-settings a { color: var(--accent); }
+.coach-keyrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.coach-keyrow input, .coach-buildrow input { flex: 1; min-width: 220px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.coach-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 1000px) { .coach-cols { grid-template-columns: 1fr; } }
+.coach .ggrid { background: var(--bg); }
+.coach-details summary { cursor: pointer; color: var(--muted); margin-top: 6px; }
+.coach-text { white-space: pre-wrap; font: 12px/1.45 ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 360px; overflow: auto; }
+.coach-chat { display: flex; flex-direction: column; min-width: 0; }
+.chat-log { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.msg { border-radius: 10px; padding: 7px 11px; max-width: 92%; font-size: 14px; }
+.msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
+.msg ul { margin: 2px 0 6px; padding-left: 18px; }
+.msg code { font: 12.5px ui-monospace, Menlo, monospace; background: #0b0e11; padding: 1px 4px; border-radius: 4px; }
+.msg.user { align-self: flex-end; background: #2a2414; border: 1px solid #5a4a20; }
+.msg.coach { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+.msg.error { align-self: stretch; color: var(--warn); border: 1px solid var(--warn); }
+.chat-quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form textarea { flex: 1; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.link-btn { align-self: flex-start; margin-top: 6px; background: none; border: none; color: var(--muted); padding: 2px 0; }
+.coach-build { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.coach-buildrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.variations { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.var-card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.var-card p { margin: 4px 0; }
+.var-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.var-head h4 { margin: 0; }
+.var-view { display: flex; align-items: center; gap: 14px; margin: 8px 0 6px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg-btn { border: none; border-radius: 0; padding: 4px 12px; font-size: 13px; }
+.seg-btn.active { background: var(--accent); color: #1a1200; }
+.var-grid { background: var(--panel) !important; }
+.var-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.var-actions input[type=number] { width: 62px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+.gcell.added { background: rgba(63, 185, 80, .22); }
+.gcell.changed { background: rgba(255, 176, 32, .22); }
+.gcell.removed { background: rgba(235, 98, 99, .22); }
+.gcell.removed::after { content: '×'; color: #eb6263; font-size: 12px; }
+.cellkey { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 8px; }
+.cellkey.added { background: rgba(63, 185, 80, .5); } .cellkey.changed { background: rgba(255, 176, 32, .5); } .cellkey.removed { background: rgba(235, 98, 99, .5); }

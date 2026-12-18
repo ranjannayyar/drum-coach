@@ -46,14 +46,20 @@
     const beatMs = 60000 / take.bpm;
     const step = beatMs / g.perBeat;
     const barMs = beatMs * take.beatsPerBar;
+    // Follow the player: if you drift ahead of or behind the click, the grid
+    // drifts with you, so a rushed beat 2 is read as an early beat 2, not as
+    // the 16th note before it. `off` is still measured against the click.
+    let phase = 0;
     return entries.map(e => {
-      const idx = Math.round(e.t / step);
+      const idx = Math.round((e.t - phase) / step);
       const gridT = idx * step;
+      const res = e.t - phase - gridT;
+      phase = Math.max(-step * 0.9, Math.min(step * 0.9, phase + 0.35 * res));
       const bar = Math.floor(gridT / barMs) + 1;
       const inBar = Math.round((gridT - (bar - 1) * barMs) / step);
       const beat = Math.floor(inBar / g.perBeat) + 1;
       const sub = inBar % g.perBeat;
-      return Object.assign({}, e, { off: e.t - gridT, gridT, bar, beat, sub, pos: `bar ${bar}, ${beat}${g.subs[sub] ? ' ' + g.subs[sub] : ''}` });
+      return Object.assign({}, e, { off: e.t - gridT, res, gridT, bar, beat, sub, pos: `bar ${bar}, ${beat}${g.subs[sub] ? ' ' + g.subs[sub] : ''}` });
     });
   }
 
@@ -69,8 +75,8 @@
     if (!gridKey) {
       const step8 = 60000 / take.bpm / 2;
       const p8 = place(entries, take, '8');
-      const between = p8.filter(p => Math.abs(p.off) > 0.35 * step8).length / p8.length;
-      const err = k => median(place(entries, take, k).map(p => Math.abs(p.off)));
+      const between = p8.filter(p => Math.abs(p.res) > 0.35 * step8).length / p8.length;
+      const err = k => median(place(entries, take, k).map(p => Math.abs(p.res)));
       if (between > 0.25) gridKey = err('8t') < err('16') * 0.6 ? '8t' : '16';
       else gridKey = err('8t') < err('8') * 0.6 ? '8t' : '8';
     }

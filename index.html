@@ -9,7 +9,7 @@
 </head>
 <body>
   <header>
-    <h1>Drum Coach <span class="slice">slice 4 · grooves · <span id="app-version"></span></span></h1>
+    <h1>Drum Coach <span class="slice">AI coach · <span id="app-version"></span></span></h1>
     <div class="header-right">
       <span id="cal-badge" class="badge">…</span>
       <select id="input-select" title="Which MIDI input to listen to"><option value="all">All MIDI inputs</option></select>
@@ -125,6 +125,44 @@
       <h3 id="take-title" class="take-title"></h3>
       <div id="timeline-scroll" class="timeline-scroll"><canvas id="timeline"></canvas></div>
       <p class="muted small legend">● hit (bigger = louder) · ○ open hi-hat · × hi-hat pedal · ◆ snare rim / ride bell · □ groove note (play-along takes). Each bar shows 4 beats split into 16ths.</p>
+      <section id="coach" class="coach" hidden>
+        <div class="coach-headrow">
+          <h3>Coach</h3>
+          <button id="coach-settings-btn" class="small-btn">Coach settings</button>
+        </div>
+        <div id="coach-settings" class="coach-settings" hidden>
+          <p class="small">The coach uses Claude through Anthropic's API. Paste an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (billed to that account, separately from claude.ai). It's kept only in this browser on this Mac.</p>
+          <div class="coach-keyrow"><input id="coach-key" type="password" placeholder="sk-ant-..." autocomplete="off"> <button id="coach-key-save" class="small-btn">Save key</button> <button id="coach-key-clear" class="small-btn">Remove key</button></div>
+          <p id="coach-key-status" class="muted small"></p>
+        </div>
+        <div class="coach-cols">
+          <div class="coach-heard">
+            <div class="coach-subhead"><h4>What I heard</h4><button id="coach-play-core" class="play-btn small-btn">▶ Play it</button></div>
+            <div id="coach-core" class="ggrid"></div>
+            <p id="coach-core-note" class="muted small"></p>
+            <details class="coach-details"><summary class="small">Bar by bar: exactly what the coach reads</summary><pre id="coach-text" class="coach-text"></pre></details>
+          </div>
+          <div class="coach-chat">
+            <h4>Ask the coach</h4>
+            <p id="coach-nokey" class="small warn" hidden>Add your API key in Coach settings to chat.</p>
+            <div id="chat-log" class="chat-log"></div>
+            <div id="chat-quick" class="chat-quick">
+              <button class="small-btn" data-q="How did that take go? What was the weakest part?">How did it go?</button>
+              <button class="small-btn" data-q="Which bar felt the most off, and why?">Which bar was off?</button>
+              <button class="small-btn" data-q="What should I practise next, building on this?">What next?</button>
+            </div>
+            <form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" placeholder="Ask about this take…"></textarea><button id="chat-send" class="primary" type="submit">Send</button></form>
+            <button id="chat-clear" class="small-btn link-btn" hidden>Clear this chat</button>
+          </div>
+        </div>
+        <div class="coach-build">
+          <div class="coach-subhead"><h4>Build on this</h4></div>
+          <p class="muted small">The coach suggests small changes to your own pattern. Compare them with yours, listen, then play along.</p>
+          <div class="coach-buildrow"><input id="coach-focus" type="text" placeholder="Optional: what do you want to work on? e.g. syncopated hi-hats"><button id="coach-build" class="primary">Suggest variations</button></div>
+          <p id="coach-build-status" class="muted small"></p>
+          <div id="variations" class="variations"></div>
+        </div>
+      </section>
       <section id="report" class="report" hidden>
         <div class="report-head">
           <h3>Timing report</h3>
@@ -169,5 +207,8 @@
   <script src="js/grooves.js"></script>
   <script src="js/recorder.js"></script>
   <script src="js/groovesui.js"></script>
+  <script src="js/summary.js"></script>
+  <script src="js/vendor/anthropic-sdk.js"></script>
+  <script src="js/coach.js"></script>
 </body>
 </html>

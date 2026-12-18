@@ -38,10 +38,11 @@
   }
 
   function show(take, latencyMs) {
-    if (!take) { els.root.hidden = true; current = null; return; }
+    if (!take) { els.root.hidden = true; current = null; if (window.DrumCoach) window.DrumCoach.show(null); return; }
     const result = AN.analyze(take, { grid: els.grid.value, latencyMs });
     current = { take, latencyMs, result, byHit: new Map(result ? result.hits.map(h => [h.hit, h]) : []) };
     els.root.hidden = false;
+    if (window.DrumCoach) window.DrumCoach.show(take, result);
     if (!result) { els.body.innerHTML = '<p class="muted">No recognised hits in this take.</p>'; return; }
     render();
     if (onColoursChanged) onColoursChanged();
@@ -154,5 +155,6 @@
     onColours(fn) { onColoursChanged = fn; },
     result: () => current && current.result,
     takeId: () => current && current.take && current.take.id,
+    current: () => current,
   };
 })();
