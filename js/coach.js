@@ -55,7 +55,7 @@ Writing grooves: when the player asks you to create, write, show or vary a groov
 \`\`\`groove
 {"name": "Short name", "change": "What changed from their pattern, by count.", "why": "What it teaches.", "practice": "How to practise it.", "stepsPerBeat": 4, "bars": 1, "practiceBpm": 80, "tracks": {"hihat": "x.x.x.x.x.x.x.x.", "snare_rim": "....x.......x...", "kick": "x.......x.x....."}}
 \`\`\`
-Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (triplets, e.g. swing or jazz feel) or 4 (16ths); bars is 1 or 2; 4/4 time. Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces: x hit, X accent, g ghost, . rest; only "hihat" may also use o (open), O (accented open) or h (half-open). Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride. Unless the player asks for something new, start from their own core pattern and keep their sounds (rimshots stay on snare_rim). Give at most 3 grooves per answer. Around the block, write a sentence or two about what to listen for; don't repeat the pattern in text, the app shows it.`;
+Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (triplets, e.g. swing or jazz feel) or 4 (16ths); bars is 1 or 2; 4/4 time. Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces: x hit, X accent, g ghost, . rest; only "hihat" may also use o (open), O (accented open) or h (half-open). Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride. Build on their own core pattern: keep EVERY part they played (each track, including kick, rim notes and ghost notes) and change only what the request needs, unless they explicitly ask to drop or replace a part; if they do, list the dropped track names in "dropped" (e.g. "dropped": ["kick"]). Keep their sounds (rimshots stay on snare_rim). If you change the grid (e.g. to triplets for swing), move their notes onto the new grid (straight & becomes the triplet "let") rather than leaving them out. The change, why and practice text must describe exactly the notes in the block. Give at most 3 grooves per answer. Around the block, write a sentence or two about what to listen for; don't repeat the pattern in text, the app shows it.`;
 
   function system() {
     return [ROLE, 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text + `\n\nCORE PATTERN AS GROOVE TRACKS (${summary.groove.stepsPerBeat} steps per beat, 1 bar): ${JSON.stringify(summary.groove.tracks)}`];
@@ -188,9 +188,10 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
         type: 'array',
         items: {
           type: 'object', additionalProperties: false,
-          required: ['name', 'change', 'why', 'practice', 'stepsPerBeat', 'bars', 'practiceBpm', 'tracks'],
+          required: ['name', 'change', 'why', 'practice', 'stepsPerBeat', 'bars', 'practiceBpm', 'tracks', 'dropped'],
           properties: {
             name: { type: 'string', description: 'Short name, 2-5 words.' },
+            dropped: { type: 'array', items: { type: 'string' }, description: 'Tracks of the player\'s pattern deliberately left out. Usually empty.' },
             change: { type: 'string', description: 'Exactly what changed from the player\'s pattern, by count. One or two sentences.' },
             why: { type: 'string', description: 'What it teaches and how it builds on this take. One or two sentences.' },
             practice: { type: 'string', description: 'How to practise it: what to listen for, how to build up. One or two sentences.' },
@@ -208,14 +209,28 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
   };
 
   // Stretch a pattern to a finer grid (8ths to 16ths) and/or repeat it, for before/after.
+  // Move a pattern onto another grid (8ths to 16ths, or straight to triplets) and/or repeat it,
+  // so it can be compared with a variation step by step. Going to triplets, a straight
+  // "&" lands on the triplet "let" (how a swung 8th is played); "e" lands on "trip".
+  const STRENGTH = { X: 4, O: 4, x: 3, o: 3, h: 2, g: 1 };
   function reshape(g, spb, bars) {
     if (g.stepsPerBeat === spb && g.bars === bars) return g;
-    const k = spb / g.stepsPerBeat;
-    if (k !== Math.floor(k)) return null;
+    const from = g.stepsPerBeat, n = spb * g.beatsPerBar * bars;
     const tracks = {};
     Object.entries(g.tracks).forEach(([t, str]) => {
-      const one = G.clean(str).split('').map(c => c + '.'.repeat(k - 1)).join('');
-      tracks[t] = one.repeat(bars / g.bars);
+      const src = G.clean(str), out = Array(n).fill('.');
+      for (let rep = 0; rep < bars / g.bars; rep++) {
+        src.split('').forEach((c, i) => {
+          if (c === '.' || c === '-') return;
+          const beat = Math.floor(i / from), frac = (i % from) / from;
+          let k;
+          if (spb === 3 && Math.abs(frac - 0.5) < 1e-6) k = 2;
+          else k = Math.min(spb - 1, Math.round(frac * spb));
+          const j = rep * src.length * spb / from + beat * spb + k;
+          if ((STRENGTH[c] || 0) > (STRENGTH[out[j]] || 0)) out[j] = c;
+        });
+      }
+      tracks[t] = out.join('');
     });
     return Object.assign({}, g, { stepsPerBeat: spb, bars, tracks });
   }
@@ -241,7 +256,8 @@ Rules:
 - Keep their sounds: rimshots stay on "snare_rim" if that's what they played.
 - Notation per step: x hit, X accent, g ghost, . rest; on hihat also o open, O accented open, h half-open. Only hihat may use o, O or h.
 - Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces. Use stepsPerBeat 4 (16ths) when the change needs 16th notes, even if the player used 8ths; spell out the whole pattern at that resolution.
-- Include every track that plays in the variation (usually the player's tracks).
+- Keep every part the player played (each of their tracks, with their ghost notes and rim notes) unless the variation is specifically about changing it. If you change the grid, move their notes onto it.
+- The change, why and practice text must describe exactly the notes in the tracks.
 - practiceBpm: a tempo they can play it cleanly at first (at or below ${take.bpm}).`;
     try {
       const parsed = await AI.json(system(), prompt, SCHEMA);
@@ -274,7 +290,14 @@ Rules:
     });
     const errs = Object.keys(tracks).length ? G.validate(g) : ['no tracks'];
     if (errs.length) return { error: `${g.name}: ${errs[0]}` };
-    return { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '' };
+    // Any part of the player's own pattern the coach left out (without saying so) is put back.
+    const dropped = new Set(Array.isArray(v.dropped) ? v.dropped : []);
+    const mine = reshape(summary.groove, g.stepsPerBeat, g.bars);
+    const kept = [];
+    Object.entries(mine.tracks).forEach(([t, str]) => {
+      if (!g.tracks[t] && !dropped.has(t)) { g.tracks[t] = str; kept.push(S.TRACK_NAME[t].toLowerCase()); }
+    });
+    return { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '', kept };
   }
   // Groove blocks in a chat answer.
   const GROOVE_BLOCK = /```groove\s*([\s\S]*?)```/g;
@@ -296,13 +319,14 @@ Rules:
       return `<div class="var-card" data-src="${src}">
         <div class="var-head"><h4>${esc(g.name)}</h4><span class="muted small">${g.stepsPerBeat === 4 ? '16ths' : g.stepsPerBeat === 3 ? 'triplets' : '8ths'}${g.bars > 1 ? ' · 2 bars' : ''} · start at ${g.bpm} BPM</span></div>
         ${v.change ? `<p><strong>Change:</strong> ${esc(v.change)}</p>` : ''}
+        ${v.kept && v.kept.length ? `<p class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</p>` : ''}
         <p class="muted">${esc(v.why)}</p>
         <div class="var-view">
           <div class="seg"><button class="seg-btn active" data-view="after">Variation</button><button class="seg-btn" data-view="before">Yours</button></div>
           <span class="key small"><span class="cellkey added"></span>added <span class="cellkey changed"></span>changed <span class="cellkey removed"></span>removed</span>
         </div>
         <div class="ggrid var-grid" data-after>${S.gridHTML(g, { base: before })}</div>
-        <div class="ggrid var-grid" data-before hidden>${before ? S.gridHTML(before) : `<p class="muted small">Yours is in ${summary.groove.stepsPerBeat === 2 ? '8ths' : summary.groove.stepsPerBeat === 4 ? '16ths' : 'triplets'} and this is in ${g.stepsPerBeat === 3 ? 'triplets' : g.stepsPerBeat === 2 ? '8ths' : '16ths'}, so they can't be lined up step by step. Press ▶ Play yours to hear it.</p>${S.gridHTML(summary.groove)}`}</div>
+        <div class="ggrid var-grid" data-before hidden>${before ? (g.stepsPerBeat % summary.groove.stepsPerBeat ? `<p class="muted small">Yours, moved onto this ${g.stepsPerBeat === 3 ? 'triplet' : ''} grid so you can compare (a straight "&" becomes the "let"). ▶ Play yours plays it as you played it.</p>` : '') + S.gridHTML(before) : `<p class="muted small">Yours is in ${summary.groove.stepsPerBeat === 2 ? '8ths' : summary.groove.stepsPerBeat === 4 ? '16ths' : 'triplets'} and this is in ${g.stepsPerBeat === 3 ? 'triplets' : g.stepsPerBeat === 2 ? '8ths' : '16ths'}, so they can't be lined up step by step. Press ▶ Play yours to hear it.</p>${S.gridHTML(summary.groove)}`}</div>
         ${v.practice ? `<p class="small"><strong>Practise:</strong> ${esc(v.practice)}</p>` : ''}
         <div class="var-actions">
           <button class="play-btn" data-act="play">▶ Play variation</button>
@@ -341,9 +365,12 @@ Rules:
       stopLoop();
       if (was) return;
       const mine = act.dataset.act === 'play-mine';
-      const g = mine ? reshape(summary.groove, v.groove.stepsPerBeat, v.groove.bars) || summary.groove : v.groove;
+      // Yours always sounds as you played it; if the variation is on another kind of grid
+      // (e.g. triplets), the grid shows yours moved onto it but playback stays straight.
+      const sameKind = v.groove.stepsPerBeat % summary.groove.stepsPerBeat === 0;
+      const g = mine ? (sameKind ? reshape(summary.groove, v.groove.stepsPerBeat, v.groove.bars) : summary.groove) : v.groove;
       if (mine) { card.querySelector('[data-view=before]').click(); } else { card.querySelector('[data-view=after]').click(); }
-      startLoop(g, bpm, click, act, card.querySelector(mine ? '[data-before]' : '[data-after]'));
+      startLoop(g, bpm, click, act, mine && !sameKind ? document.createElement('div') : card.querySelector(mine ? '[data-before]' : '[data-after]'));
     } else if (act.dataset.act === 'along') {
       stopLoop();
       window.DrumRecorder.playAlong({ groove: v.groove, bpm, loops: 4, mute: Object.keys(v.groove.tracks) });
