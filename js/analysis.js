@@ -11,7 +11,9 @@
   // turns its output into the timing report's view and adds the plain-English
   // summary and the play-along comparison.
   function analyze(take, opts = {}) {
-    const latencyMs = opts.latencyMs || 0;
+    // A free-time take (app click off) is measured against the pulse fitted to the
+    // playing, so the laptop's latency doesn't apply.
+    const latencyMs = take.free ? 0 : opts.latencyMs || 0;
     // A play-along take is read on its groove's grid unless a grid is chosen.
     let grid = opts.grid && opts.grid !== 'auto' ? opts.grid : null;
     if (!grid && take.groove) grid = EN.GRID_BY_STEPS[take.groove.def.stepsPerBeat] || null;
@@ -27,7 +29,7 @@
     const { driftPerBarMs: driftPerBar, bpmPlayed } = tr.tempo;
     const match = take.groove ? matchGroove(take, hits, gridKey) : null;
 
-    const summary = summarise(tr.timing.meanOff, tr.timing.sdOff, driftPerBar, take.bpm, bpmPlayed, pieces);
+    const summary = summarise(tr.timing.meanOff, tr.timing.sdOff, driftPerBar, take.bpm, bpmPlayed, pieces, !!take.free);
     if (match) summary.unshift(...match.lines);
     return {
       grid: gridKey, gridLabel: GRIDS[gridKey].label, latencyMs, match,
@@ -100,10 +102,11 @@
     return { expected: expected.length, matched: pairs.length, score, missed, extras, opens: { expected: opens.length, correct: openOk }, accents, lines, expectedEvents: expected };
   }
 
-  function summarise(m, s, drift, bpm, bpmPlayed, pieces) {
+  function summarise(m, s, drift, bpm, bpmPlayed, pieces, free) {
     const lines = [];
     const am = Math.abs(m);
-    if (am < 5) lines.push('Overall you sat right on the click.');
+    if (free) lines.push(`The app click was off, so this is measured against a steady pulse fitted to your own playing (about ${Math.round(bpm)} BPM): it shows how steady you were, not how close you were to your metronome.`);
+    else if (am < 5) lines.push('Overall you sat right on the click.');
     else lines.push(`Overall you played ${am < 15 ? 'slightly' : 'noticeably'} ${m < 0 ? 'ahead of the beat (rushing)' : 'behind the beat (laid back)'}: ${Math.round(am)} ms on average.`);
     lines.push(s < 10 ? `Your timing was very consistent (hits varied by about ±${Math.round(s)} ms).`
       : s < 20 ? `Your timing was fairly consistent (hits varied by about ±${Math.round(s)} ms).`

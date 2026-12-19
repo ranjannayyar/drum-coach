@@ -96,6 +96,7 @@
     const zeroAudio = startAudio + countInBeats * beatSec;
     rec = {
       bpm, countInBeats, startAudio, zeroAudio, beatSec, check, gv, latencyMs: settings.latencyMs,
+      clickOn: settings.click,
       stopAfterBeats: check ? 4 * BEATS_PER_BAR : gv ? gv.loops * gv.groove.bars * BEATS_PER_BAR : null,
       zeroPerf: A.heardAt(zeroAudio),
       nextBeat: 0, hits: [], cc: [], clickBus: A.bus('click'),
@@ -158,9 +159,12 @@
       hits, cc: rec.cc,
     };
     if (rec.gv) take.groove = rec.take.groove;
+    // App click off (e.g. playing to the kit's own metronome): fit the tempo and bar 1 to the playing.
+    const free = !rec.gv && !rec.clickOn ? alignToPlaying(take) : null;
     takes.unshift(take); saveTakes();
     rec = null;
-    els.recStatus.textContent = `Saved: ${take.bars} bar${take.bars > 1 ? 's' : ''}, ${hits.length} hits at ${take.bpm} BPM. Press Play to hear it.`;
+    els.recStatus.textContent = `Saved: ${take.bars} bar${take.bars > 1 ? 's' : ''}, ${hits.length} hits at ${take.bpm} BPM.`
+      + (free ? ` The app click was off, so the tempo and bar 1 were worked out from your playing.` : '') + ' Press Play to hear it.';
     showTake(take);
   }
 
@@ -260,6 +264,35 @@
     raf = requestAnimationFrame(loop);
   }
 
+  // ---------- free-time takes (app click off) ----------
+  // Rewrites the take so bar 1 starts on the "1" the engine found and the take's tempo
+  // is the one you played. The original start and tempo are kept in take.free.
+  function alignToPlaying(take) {
+    const a = window.DrumEngine.alignFree(take.hits, { bpm: take.bpm, beatsPerBar: take.beatsPerBar });
+    if (!a) return null;
+    take.free = { setBpm: take.bpm, shiftMs: a.shiftMs, fit: Math.round(a.fit * 100) / 100 };
+    take.bpm = a.bpm;
+    shiftTake(take, a.shiftMs);
+    return a;
+  }
+  function shiftTake(take, ms) {
+    take.hits = take.hits.map(h => Object.assign({}, h, { t: h.t - ms }));
+    if (take.cc) take.cc = take.cc.map(c => Object.assign({}, c, { t: c.t - ms }));
+    const lastT = Math.max(...take.hits.map(h => h.t));
+    take.bars = Math.max(1, Math.ceil((lastT + 1) / barMs(take.bpm)));
+  }
+  // "Move the 1": if bar 1 was put on the wrong beat, shift it by whole beats.
+  function moveDownbeat(take, beats) {
+    if (!take || !take.free || mode === 'recording') return;
+    let ms = beats * 60000 / take.bpm;
+    // Keep the first note within the first bar (or a short pickup before it).
+    const first = Math.min(...take.hits.map(h => h.t)) - ms, bar = barMs(take.bpm);
+    if (first < -bar / 4) ms -= bar; else if (first >= bar - bar / 8) ms += bar;
+    take.free.shiftMs += ms;
+    shiftTake(take, ms);
+    saveTakes(); showTake(take);
+  }
+
   // ---------- takes list ----------
   // Latency is a property of this laptop setup, so reports always use the current measurement.
   function latencyFor() { return settings.latencyMs; }
@@ -348,6 +381,7 @@
     isBusy: () => mode === 'recording',
     playAlong(gv) { if (mode === 'recording') return; document.querySelector('[data-tab=record]').click(); startRecording({ groove: gv }); },
     onShow() { timeline.redraw(); },
+    moveDownbeat,
     // For tests
     _state: () => ({ mode, takes, selected }),
   };

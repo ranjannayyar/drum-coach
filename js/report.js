@@ -52,6 +52,7 @@
     const r = current.result;
     const tile = (label, value, sub) => `<div class="tile"><div class="tile-label">${label}</div><div class="tile-value">${value}</div><div class="tile-sub muted">${sub}</div></div>`;
     const avg = Math.round(r.meanOff);
+    const free = !!current.take.free;
     const rows = r.pieces.map(p => `<tr>
         <td><span class="swatch" style="background:${PIECE_COLOUR[p.piece] || OTHER}"></span>${esc(p.name)}</td>
         <td>${p.n}</td><td>${fmtOff(p.meanOff)}</td><td>±${Math.round(p.sdOff)} ms</td><td>${pct(p.onTime)}</td>
@@ -70,12 +71,14 @@
       <div class="tiles${r.match ? ' five' : ''}">
         ${r.match ? tile('Pattern', pct(r.match.score), `${r.match.matched} of ${r.match.expected} notes played`) : ''}
         ${tile('On time', pct(r.onTime), `hits within ±${AN.ON_TIME_MS} ms`)}
-        ${tile('Average', Math.abs(avg) <= 2 ? 'on the click' : `${Math.abs(avg)} ms ${avg < 0 ? 'early' : 'late'}`, avg < -2 ? 'ahead of the beat' : avg > 2 ? 'behind the beat' : '')}
+        ${free ? '' : tile('Average', Math.abs(avg) <= 2 ? 'on the click' : `${Math.abs(avg)} ms ${avg < 0 ? 'early' : 'late'}`, avg < -2 ? 'ahead of the beat' : avg > 2 ? 'behind the beat' : '')}
         ${tile('Consistency', `±${Math.round(r.sdOff)} ms`, r.sdOff < 10 ? 'tight' : r.sdOff < 20 ? 'okay' : 'loose')}
-        ${tile('Tempo', `${Math.round(r.bpmPlayed)} BPM`, `click was ${current.take.bpm} BPM`)}
+        ${tile('Tempo', `${Math.round(r.bpmPlayed)} BPM`, free ? 'worked out from your playing' : `click was ${current.take.bpm} BPM`)}
       </div>
+      ${free ? `<p class="free-line small">Recorded without the app click. Bar 1 was put where your groove seems to start. Wrong beat?
+        <button class="small-btn" data-move="-1">◀ Move bar 1 a beat earlier</button> <button class="small-btn" data-move="1">Move bar 1 a beat later ▶</button></p>` : ''}
       <ul class="summary">${r.summary.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
-      <p class="muted small">Measured against ${esc(r.gridLabel)}${current.latencyMs ? `, with ${current.latencyMs} ms latency correction` : ', with no latency correction (run "Check latency" once for fairer numbers)'}.</p>
+      <p class="muted small">Measured against ${esc(r.gridLabel)}${free ? ' on a steady pulse fitted to your playing, so early and late mean against your own average tempo' : current.latencyMs ? `, with ${current.latencyMs} ms latency correction` : ', with no latency correction (run "Check latency" once for fairer numbers)'}.</p>
       <div class="report-block"><h4>By drum</h4>
         <div class="log-wrap"><table><thead><tr><th>Drum</th><th>Hits</th><th>Average</th><th>Spread</th><th>On time</th><th>Avg velocity</th><th>Velocity evenness</th></tr></thead><tbody>${rows}</tbody></table></div>
       </div>
@@ -147,6 +150,10 @@
   });
   els.chart.addEventListener('mouseleave', () => { els.tip.hidden = true; });
   els.grid.addEventListener('change', () => current && show(current.take, current.latencyMs));
+  els.body.addEventListener('click', e => {
+    const b = e.target.closest('[data-move]');
+    if (b && current && window.DrumRecorder) window.DrumRecorder.moveDownbeat(current.take, Number(b.dataset.move));
+  });
   els.colour.addEventListener('change', () => onColoursChanged && onColoursChanged());
   window.addEventListener('resize', () => current && current.result && drawChart());
 

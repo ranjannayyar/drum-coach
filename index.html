@@ -115,7 +115,7 @@
           <label class="bpm">Tempo <input id="bpm" type="number" min="30" max="260"> BPM
             <input id="bpm-range" type="range" min="40" max="220"></label>
           <label><input id="count-in" type="checkbox"> 1-bar count-in</label>
-          <label><input id="click-on" type="checkbox"> Click</label>
+          <label title="Turn off to play to your own metronome (turn Count-in off too). The app then works out the tempo and bar 1 from your playing."><input id="click-on" type="checkbox"> Click</label>
           <label>Click volume <input id="click-vol" type="range" min="0" max="1" step="0.05"></label>
           <label>Drum volume <input id="kit-vol" type="range" min="0" max="1" step="0.05"></label>
           <label title="The delay between the click being played and your hit arriving. Measure it with Check latency.">Latency correction <input id="latency-ms" type="number" min="-50" max="250"> ms
@@ -213,6 +213,7 @@
   <script src="engine/stages/labels.js"></script>
   <script src="engine/stages/pattern.js"></script>
   <script src="engine/stages/timing.js"></script>
+  <script src="engine/stages/align.js"></script>
   <script src="engine/transcribe.js"></script>
   <script src="js/analysis.js"></script>
   <script src="js/report.js"></script>

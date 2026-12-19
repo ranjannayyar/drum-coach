@@ -44,7 +44,7 @@
     const { take, analysis: r, spb, n } = s;
     const counting = Array.from({ length: n }, (_, i) => countName(i, spb).split(' ').pop()).join(' ');
     const lines = [];
-    lines.push(`TAKE: ${take.bpm} BPM, ${take.beatsPerBar}/4, ${s.full.length} full bar${s.full.length === 1 ? '' : 's'}${s.partial.length ? ` plus ${s.partial.length} partial` : ''}, ${r.n} hits. Read on a grid of ${r.gridLabel} (${spb} steps per beat, ${n} per bar). Timing is corrected for ${r.latencyMs} ms of laptop latency.`);
+    lines.push(`TAKE: ${take.bpm} BPM, ${take.beatsPerBar}/4, ${s.full.length} full bar${s.full.length === 1 ? '' : 's'}${s.partial.length ? ` plus ${s.partial.length} partial` : ''}, ${r.n} hits. Read on a grid of ${r.gridLabel} (${spb} steps per beat, ${n} per bar). ${take.free ? `Recorded WITHOUT the app's click (the player used their own metronome or none): the tempo and where bar 1 starts were worked out from the playing, so timing is measured against the player's own steady pulse (not a click), and bar 1 could be off by a beat.` : `Timing is corrected for ${r.latencyMs} ms of laptop latency.`}`);
     if (take.groove) lines.push(`This was a play-along take with the groove "${take.groove.name}"${take.groove.mute.length ? ` (the player's part: ${take.groove.mute.join(', ')})` : ''}.`);
     lines.push('');
     lines.push(`NOTATION: one character per step. x = hit, X = accent (clearly louder), g = ghost note (clearly softer), . = rest. On hi-hat: o = open, O = accented open, h = half-open. Steps are grouped by beat. Count per step: ${counting}`);
@@ -52,7 +52,7 @@
     lines.push(`CORE PATTERN (steps played in at least half the full bars):`);
     s.coreTracks.forEach(t => lines.push(`  ${TRACK_NAME[t].padEnd(11)} ${beats(s.core[t], spb)}`));
     lines.push('');
-    lines.push('BAR BY BAR (timing: + = late/behind the click, − = early/rushing; vel = average MIDI velocity 1–127):');
+    lines.push(`BAR BY BAR (timing: + = late/behind the ${take.free ? 'pulse' : 'click'}, − = early/rushing; vel = average MIDI velocity 1–127):`);
     s.bars.forEach(bar => {
       if (!bar.n) { lines.push(`Bar ${bar.bar}: nothing played.`); return; }
       const kind = s.partial.includes(bar) ? ' (partial bar)' : '';

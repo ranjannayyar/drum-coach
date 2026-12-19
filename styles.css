@@ -237,3 +237,7 @@ tr.changed td { color: var(--accent); }
 .refs summary { cursor: pointer; color: var(--muted); }
 .ref-line { color: #9fc5f8; }
 .credit a { color: var(--muted); }
+
+/* Free-time take (app click off): note + "move bar 1" buttons */
+.free-line { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,0.08); }
+.free-line .small-btn { margin-left: 4px; }
