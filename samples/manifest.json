@@ -26,12 +26,9 @@
   "snare": {
    "gain": 1.0,
    "ranked": [
-    "snare_07.ogg",
     "snare_11.ogg",
     "snare_12.ogg",
-    "snare_13.ogg",
-    "snare_14.ogg",
-    "snare_15.ogg"
+    "snare_13.ogg"
    ],
    "soften": true
   },
@@ -188,5 +185,5 @@
  },
  "peak": 0.9,
  "credit": "Naked Drums by Wilkinson Audio (SFZ version by kinwie), CC BY 4.0. Mixed, trimmed and re-encoded for this app.",
- "note": "Each sound is 'ranked': recordings ordered from softest to loudest, picked by velocity like the demo clips. A rimshot plays a harder snare hit (snare +20 velocity). The snare keeps only 6 recordings with the same tone (07, 11-15), so head hits, ghost notes and rimshots all sound like one drum; 'soften' darkens quieter hits slightly."
+ "note": "Each sound is 'ranked': recordings ordered from softest to loudest, picked by velocity like the demo clips. A rimshot plays a harder snare hit (snare +20 velocity). The snare uses only 3 near-identical recordings (11-13), so head hits, ghost notes and rimshots all sound like one drum; only loudness changes with velocity, and 'soften' darkens quieter hits slightly."
 }

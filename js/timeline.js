@@ -26,6 +26,16 @@
       tip.style.left = `${best.x + 12}px`; tip.style.top = `${best.y - 10}px`;
     });
     canvas.addEventListener('mouseleave', () => { tip.hidden = true; });
+    // Click anywhere on the take to play from that beat onwards.
+    let onSeek = null;
+    canvas.addEventListener('click', e => {
+      if (!onSeek || !take) return;
+      const x = e.clientX - canvas.getBoundingClientRect().left;
+      if (x < LABEL_W) return;
+      const beatMs = 60000 / take.bpm;
+      const ms = Math.max(0, Math.floor(((x - LABEL_W) / BAR_W) * msPerBar() / beatMs) * beatMs);
+      onSeek(ms);
+    });
 
     function setLanes(usedPieces) {
       lanes = LANE_ORDER.filter(p => usedPieces.has(p));
@@ -117,6 +127,7 @@
       show(t, usedPieces) { take = t; if (usedPieces) setLanes(usedPieces); draw(); },
       setPlayhead(ms) { playhead = ms; draw(); },
       redraw: draw,
+      onSeek(fn) { onSeek = fn; canvas.style.cursor = fn ? 'pointer' : ''; },
     };
   }
 

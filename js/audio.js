@@ -134,7 +134,7 @@
     hh_closed: 'hh_closed', hh_pedal: 'hh_pedal', hh_open: 'hh_open',
   };
   // Naked Drums has no rimshot recording, so a rimshot plays the same snare a bit harder (Ranjan's choice).
-  const FALLBACK = { snare_rim: ['snare', 12] };
+  const FALLBACK = { snare_rim: ['snare', 6] };
   let hatVoice = null;
 
   async function loadSamples(base = 'samples/') {

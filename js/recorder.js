@@ -20,6 +20,7 @@
   };
 
   const timeline = window.DrumTimeline.create(els.canvas, els.scroller);
+  timeline.onSeek(ms => { if (mode !== 'recording' && selected) startPlayback(selected, ms); });
 
   // ---------- settings ----------
   const SETTINGS = 'drumcoach.recsettings.v1';
@@ -200,24 +201,26 @@
   }
 
   // ---------- playback ----------
-  async function startPlayback(take) {
+  async function startPlayback(take, fromMs = 0) {
     if (mode === 'recording') return;
     stopPlayback();
     const ctx = await A.resume();
     A.setClickVolume(settings.clickVol); A.setKitVolume(settings.kitVol);
-    const zero = ctx.currentTime + 0.2;
+    // fromMs: start part-way through (clicking the timeline). Hits before that point are skipped.
+    const zero = ctx.currentTime + 0.2 - fromMs / 1000;
     const kit = A.bus('kit'), clicks = A.bus('click');
-    take.hits.forEach(h => { if (h.zone) A.play(h.zone, h.velocity, zero + h.t / 1000, h.openness || 0, kit); });
+    take.hits.forEach(h => { if (h.zone && h.t >= fromMs - 5) A.play(h.zone, h.velocity, zero + h.t / 1000, h.openness || 0, kit); });
     // Play-along takes: the backing parts you didn't play come back quietly underneath.
     if (take.groove && take.groove.mute && take.groove.mute.length) {
       const backing = A.bus('kit'); backing.gain.value = 0.6; backing.disconnect(); backing.connect(kit);
       const muteSet = new Set(Object.keys(take.groove.def.tracks).filter(t => !take.groove.mute.includes(t)));
       window.DrumGrooves.events(take.groove.def, { bpm: take.bpm, loops: take.groove.loops, mute: muteSet })
+        .filter(e => e.t >= fromMs - 5)
         .forEach(e => A.play(e.zone, e.velocity, zero + e.t / 1000, e.openness, backing));
     }
     if (settings.click) {
       const beats = take.bars * take.beatsPerBar, beatSec = 60 / take.bpm;
-      for (let b = 0; b < beats; b++) A.click(zero + b * beatSec, b % take.beatsPerBar === 0, clicks);
+      for (let b = Math.ceil(fromMs / 1000 / beatSec - 0.01); b < beats; b++) A.click(zero + b * beatSec, b % take.beatsPerBar === 0, clicks);
     }
     play = { take, zero, kit, clicks, end: take.bars * barMs(take.bpm) + 300 };
     mode = 'playing';
