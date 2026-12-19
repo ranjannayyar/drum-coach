@@ -5,181 +5,181 @@
   "kick": {
    "gain": 1.0,
    "ranked": [
-    "kick_01.ogg",
-    "kick_02.ogg",
-    "kick_03.ogg",
-    "kick_04.ogg",
-    "kick_05.ogg",
-    "kick_06.ogg",
-    "kick_07.ogg",
-    "kick_08.ogg",
-    "kick_09.ogg",
-    "kick_10.ogg",
-    "kick_11.ogg",
-    "kick_12.ogg",
-    "kick_13.ogg",
-    "kick_14.ogg",
-    "kick_15.ogg",
-    "kick_16.ogg"
+    "kick_01.wav",
+    "kick_02.wav",
+    "kick_03.wav",
+    "kick_04.wav",
+    "kick_05.wav",
+    "kick_06.wav",
+    "kick_07.wav",
+    "kick_08.wav",
+    "kick_09.wav",
+    "kick_10.wav",
+    "kick_11.wav",
+    "kick_12.wav",
+    "kick_13.wav",
+    "kick_14.wav",
+    "kick_15.wav",
+    "kick_16.wav"
    ]
   },
   "snare": {
    "gain": 1.0,
    "ranked": [
-    "snare_11.ogg",
-    "snare_12.ogg",
-    "snare_13.ogg"
+    "snare_11.wav",
+    "snare_12.wav",
+    "snare_13.wav"
    ],
    "soften": true
   },
   "hh_closed": {
    "gain": 0.447,
    "ranked": [
-    "hh_closed_01.ogg",
-    "hh_closed_02.ogg",
-    "hh_closed_03.ogg",
-    "hh_closed_04.ogg",
-    "hh_closed_05.ogg",
-    "hh_closed_06.ogg",
-    "hh_closed_07.ogg",
-    "hh_closed_08.ogg",
-    "hh_closed_09.ogg",
-    "hh_closed_10.ogg"
+    "hh_closed_01.wav",
+    "hh_closed_02.wav",
+    "hh_closed_03.wav",
+    "hh_closed_04.wav",
+    "hh_closed_05.wav",
+    "hh_closed_06.wav",
+    "hh_closed_07.wav",
+    "hh_closed_08.wav",
+    "hh_closed_09.wav",
+    "hh_closed_10.wav"
    ]
   },
   "hh_half": {
    "gain": 0.501,
    "ranked": [
-    "hh_half_01.ogg",
-    "hh_half_02.ogg",
-    "hh_half_03.ogg",
-    "hh_half_04.ogg",
-    "hh_half_05.ogg",
-    "hh_half_06.ogg",
-    "hh_half_07.ogg",
-    "hh_half_08.ogg"
+    "hh_half_01.wav",
+    "hh_half_02.wav",
+    "hh_half_03.wav",
+    "hh_half_04.wav",
+    "hh_half_05.wav",
+    "hh_half_06.wav",
+    "hh_half_07.wav",
+    "hh_half_08.wav"
    ]
   },
   "hh_open": {
    "gain": 0.562,
    "ranked": [
-    "hh_open_01.ogg",
-    "hh_open_02.ogg",
-    "hh_open_03.ogg",
-    "hh_open_04.ogg",
-    "hh_open_05.ogg",
-    "hh_open_06.ogg",
-    "hh_open_07.ogg",
-    "hh_open_08.ogg"
+    "hh_open_01.wav",
+    "hh_open_02.wav",
+    "hh_open_03.wav",
+    "hh_open_04.wav",
+    "hh_open_05.wav",
+    "hh_open_06.wav",
+    "hh_open_07.wav",
+    "hh_open_08.wav"
    ]
   },
   "hh_pedal": {
    "gain": 0.282,
    "ranked": [
-    "hh_pedal_01.ogg",
-    "hh_pedal_02.ogg",
-    "hh_pedal_03.ogg",
-    "hh_pedal_04.ogg",
-    "hh_pedal_05.ogg",
-    "hh_pedal_06.ogg"
+    "hh_pedal_01.wav",
+    "hh_pedal_02.wav",
+    "hh_pedal_03.wav",
+    "hh_pedal_04.wav",
+    "hh_pedal_05.wav",
+    "hh_pedal_06.wav"
    ]
   },
   "tom1": {
    "gain": 0.794,
    "ranked": [
-    "tom1_01.ogg",
-    "tom1_02.ogg",
-    "tom1_03.ogg",
-    "tom1_04.ogg",
-    "tom1_05.ogg",
-    "tom1_06.ogg",
-    "tom1_07.ogg",
-    "tom1_08.ogg"
+    "tom1_01.wav",
+    "tom1_02.wav",
+    "tom1_03.wav",
+    "tom1_04.wav",
+    "tom1_05.wav",
+    "tom1_06.wav",
+    "tom1_07.wav",
+    "tom1_08.wav"
    ]
   },
   "tom2": {
    "gain": 0.794,
    "ranked": [
-    "tom2_01.ogg",
-    "tom2_02.ogg",
-    "tom2_03.ogg",
-    "tom2_04.ogg",
-    "tom2_05.ogg",
-    "tom2_06.ogg",
-    "tom2_07.ogg",
-    "tom2_08.ogg"
+    "tom2_01.wav",
+    "tom2_02.wav",
+    "tom2_03.wav",
+    "tom2_04.wav",
+    "tom2_05.wav",
+    "tom2_06.wav",
+    "tom2_07.wav",
+    "tom2_08.wav"
    ]
   },
   "tom3": {
    "gain": 0.794,
    "ranked": [
-    "tom3_01.ogg",
-    "tom3_02.ogg",
-    "tom3_03.ogg",
-    "tom3_04.ogg",
-    "tom3_05.ogg",
-    "tom3_06.ogg",
-    "tom3_07.ogg",
-    "tom3_08.ogg"
+    "tom3_01.wav",
+    "tom3_02.wav",
+    "tom3_03.wav",
+    "tom3_04.wav",
+    "tom3_05.wav",
+    "tom3_06.wav",
+    "tom3_07.wav",
+    "tom3_08.wav"
    ]
   },
   "tom4": {
    "gain": 0.794,
    "ranked": [
-    "tom4_01.ogg",
-    "tom4_02.ogg",
-    "tom4_03.ogg",
-    "tom4_04.ogg",
-    "tom4_05.ogg",
-    "tom4_06.ogg",
-    "tom4_07.ogg",
-    "tom4_08.ogg"
+    "tom4_01.wav",
+    "tom4_02.wav",
+    "tom4_03.wav",
+    "tom4_04.wav",
+    "tom4_05.wav",
+    "tom4_06.wav",
+    "tom4_07.wav",
+    "tom4_08.wav"
    ]
   },
   "crash1": {
    "gain": 0.501,
    "ranked": [
-    "crash1_01.ogg",
-    "crash1_02.ogg",
-    "crash1_03.ogg",
-    "crash1_04.ogg",
-    "crash1_05.ogg",
-    "crash1_06.ogg"
+    "crash1_01.wav",
+    "crash1_02.wav",
+    "crash1_03.wav",
+    "crash1_04.wav",
+    "crash1_05.wav",
+    "crash1_06.wav"
    ]
   },
   "crash2": {
    "gain": 0.501,
    "ranked": [
-    "crash2_01.ogg",
-    "crash2_02.ogg",
-    "crash2_03.ogg",
-    "crash2_04.ogg",
-    "crash2_05.ogg",
-    "crash2_06.ogg"
+    "crash2_01.wav",
+    "crash2_02.wav",
+    "crash2_03.wav",
+    "crash2_04.wav",
+    "crash2_05.wav",
+    "crash2_06.wav"
    ]
   },
   "ride": {
    "gain": 0.355,
    "ranked": [
-    "ride_01.ogg",
-    "ride_02.ogg",
-    "ride_03.ogg",
-    "ride_04.ogg",
-    "ride_05.ogg",
-    "ride_06.ogg",
-    "ride_07.ogg",
-    "ride_08.ogg"
+    "ride_01.wav",
+    "ride_02.wav",
+    "ride_03.wav",
+    "ride_04.wav",
+    "ride_05.wav",
+    "ride_06.wav",
+    "ride_07.wav",
+    "ride_08.wav"
    ]
   },
   "ride_bell": {
    "gain": 0.398,
    "ranked": [
-    "ride_bell_01.ogg",
-    "ride_bell_02.ogg",
-    "ride_bell_03.ogg",
-    "ride_bell_04.ogg",
-    "ride_bell_05.ogg",
-    "ride_bell_06.ogg"
+    "ride_bell_01.wav",
+    "ride_bell_02.wav",
+    "ride_bell_03.wav",
+    "ride_bell_04.wav",
+    "ride_bell_05.wav",
+    "ride_bell_06.wav"
    ]
   }
  },
