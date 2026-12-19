@@ -274,6 +274,7 @@ ${JSON.stringify(core.tracks)}
 ${focus ? `\nThe player wants to work on: ${focus}\n` : ''}${refs.length ? `\nREFERENCE GROOVES from real drummers (Groove MIDI Dataset), close to the player's pattern and request. Borrow ideas where they fit and name the one you used in inspiredBy (or "" if none):\n${window.DrumLibrary.describe(refs)}\n` : ''}${chatSoFar ? `\nRecent chat with the player:\n${chatSoFar}\n` : ''}
 Rules:
 - Start from their pattern. Each variation changes only one or two things, so it still feels like what they played. Order them from easiest to hardest.
+- At least two of the 3 variations must borrow a concrete idea from one of the REFERENCE GROOVES (if any are given) and name it in inspiredBy ("R1", "R2", ...), saying in why what was borrowed. Still build on the player's pattern.
 - Lean towards their goal (syncopated hi-hats) unless they asked for something else: e.g. move a hi-hat onto an "e" or "a", open the hi-hat on an off-beat, accent the off-beats, add a ghost note or a syncopated kick.
 - If the take shows a clear weakness (timing, dynamics), let one variation help with it.
 - Keep their sounds: rimshots stay on "snare_rim" if that's what they played.
@@ -292,10 +293,15 @@ Rules:
       if (!made.length) throw new AI.CoachError('The suggestions didn\'t come back in a playable form. Try again.' + (bad.length ? ` (${bad[0]})` : ''));
       const d2 = data();
       d2.variations = made.concat(d2.variations).slice(0, 9);
+      d2.buildRefs = refs;
       // Tell the chat about them with the next message.
       d2.pending = `[The app's "Build on this" button just showed me these variations of my pattern:\n${made.map(v => `- ${v.groove.name}: ${v.change} Tracks: ${JSON.stringify(v.groove.tracks)} (${v.groove.stepsPerBeat} steps per beat)`).join('\n')}]`;
       save(d2);
-      els.buildStatus.textContent = bad.length ? `${made.length} variation${made.length === 1 ? '' : 's'} ready (${bad.length} came back unplayable and were left out).` : '';
+      const notes = [];
+      if (bad.length) notes.push(`${bad.length} came back unplayable and were left out`);
+      if (!refs.length) notes.push('the reference groove library didn\'t load, so these use the coach\'s own knowledge only');
+      else if (!made.some(v => v.ref)) notes.push('the coach didn\'t borrow from any of the real grooves this time');
+      els.buildStatus.textContent = notes.length ? `${made.length} new variation${made.length === 1 ? '' : 's'} at the top (${notes.join('; ')}).` : `${made.length} new variations at the top.`;
     } catch (err) {
       els.buildStatus.textContent = err instanceof Error && err.message ? err.message : errorText(err);
     }
@@ -306,7 +312,8 @@ Rules:
   // A suggested groove (from "Build on this" or from the chat) checked and made playable.
   function makeVariation(v, i, focus, refs) {
     v = v || {};
-    const ref = v.inspiredBy && refs ? refs.find(r => r.ref === String(v.inspiredBy).trim().toUpperCase()) : null;
+    const refId = String(v.inspiredBy || '').match(/R\s*(\d+)/i);
+    const ref = refId && refs ? refs.find(r => r.ref === 'R' + refId[1]) : null;
     const tracks = Object.fromEntries(Object.entries(v.tracks || {}).filter(([, s]) => typeof s === 'string' && /[^.\s-]/.test(s)).map(([t, s]) => [t, s.replace(/\s|\|/g, '')]));
     const g = G.normalise({
       id: `coach-${take.id}-${Date.now()}-${i}`, name: v.name || 'Variation', style: 'Built on your take', bpm: Number(v.practiceBpm) || take.bpm,
@@ -382,7 +389,9 @@ Rules:
       ${refs.map((r, j) => cardHTML(refCard(r), `ref:${mi}:${j}`, false)).join('')}</details>`;
   }
   function renderVariations() {
-    els.vars.innerHTML = data().variations.map((v, i) => cardHTML(v, 'var:' + i, true)).join('');
+    const d = data();
+    els.vars.innerHTML = (d.buildRefs && d.buildRefs.length ? refsHTML(d.buildRefs, 'b').replace('Real grooves the coach looked at', 'Real grooves the coach looked at for the newest suggestions') : '')
+      + d.variations.map((v, i) => cardHTML(v, 'var:' + i, true)).join('');
   }
 
   function onCardClick(e) {
@@ -392,7 +401,10 @@ Rules:
     const src = card.dataset.src.split(':');
     let v;
     if (src[0] === 'var') v = d.variations[Number(src[1])];
-    else if (src[0] === 'ref') { const r = (((d.chat[Number(src[1]) - 1] || {}).refs) || [])[Number(src[2])]; v = r && refCard(r); }
+    else if (src[0] === 'ref') {
+      const list = src[1] === 'b' ? d.buildRefs : (d.chat[Number(src[1]) - 1] || {}).refs;
+      const r = (list || [])[Number(src[2])]; v = r && refCard(r);
+    }
     else v = ((d.chat[Number(src[1])] || {}).grooves || [])[Number(src[2])];
     const seg = e.target.closest('[data-view]');
     if (seg) {
