@@ -53,6 +53,11 @@
     await window.DrumAudio.resume();
     const v = Number(scVel.value);
     window.DrumAudio.play(zone, v, 0, openness == null ? 0 : openness);
+    const lp = window.DrumAudio.lastPlayed && window.DrumAudio.lastPlayed();
+    if (lp && lp.zone === zone) {
+      document.getElementById('sc-source').textContent = `Played ${lp.file} (${lp.sound}), velocity ${lp.velocity}, level ${lp.gainDb} dB`
+        + (lp.filterHz ? `, tone filter ${Math.round(lp.filterHz / 100) / 10} kHz` : '') + ` · v${window.DRUM_COACH_VERSION}`;
+    }
     const z = zoneById[zone];
     if (z) flash(z.piece, v, zone.startsWith('hh_') ? (zone === 'hh_pedal' ? 'pedal' : openness >= 0.6 ? 'open' : openness > 0 ? 'half' : 'closed') : '');
   }

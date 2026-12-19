@@ -127,6 +127,7 @@
   // way as the demo clips Ranjan chose the kit from.
   let samples = null;      // { name: { gain, peak, ranked: [AudioBuffer] } or { ..., layers: [{ lo, hi, buffers, next }] } }
   let samplesState = 'idle';
+  let lastPlayed = null; // what the last sampled hit actually played (shown in Sound check)
   const SAMPLE_FOR = {
     kick: 'kick', snare: 'snare', snare_rim: 'snare_rim',
     tom1: 'tom1', tom2: 'tom2', tom3: 'tom3', tom4: 'tom4',
@@ -142,11 +143,13 @@
     samplesState = 'loading';
     try {
       const c = get();
-      const manifest = await (await fetch(base + 'manifest.json')).json();
+      // ?v= makes the browser fetch fresh files after every update.
+      const bust = '?v=' + encodeURIComponent(window.DRUM_COACH_VERSION || Date.now());
+      const manifest = await (await fetch(base + 'manifest.json' + bust, { cache: 'no-store' })).json();
       const peak = manifest.peak || 0.9;
       const out = {};
       await Promise.all(Object.entries(manifest.sounds).map(async ([name, snd]) => {
-        const decode = async f => c.decodeAudioData(await (await fetch(base + f)).arrayBuffer());
+        const decode = async f => { const b = await c.decodeAudioData(await (await fetch(base + f + bust)).arrayBuffer()); b.file = f; return b; };
         out[name] = snd.ranked
           ? { gain: snd.gain || 1, peak, last: -1, soften: !!snd.soften, ranked: await Promise.all(snd.ranked.map(decode)) }
           : {
@@ -198,6 +201,9 @@
     const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);
     const src = c.createBufferSource(); src.buffer = buffer;
     const g = c.createGain(); g.gain.value = Math.min(6, target / snd.peak);
+    lastPlayed = { zone, sound: snd === samples[name] ? name : FALLBACK[zone][0], file: buffer.file, velocity: vel,
+      gainDb: Math.round(20 * Math.log10(Math.min(6, target / snd.peak)) * 10) / 10,
+      filterHz: snd.soften ? Math.round(6000 + 12000 * Math.pow(vel / 127, 2)) : null };
     if (snd.soften) {
       // Quieter hits a little darker, like a real drum played softly (ghost notes).
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
@@ -230,6 +236,7 @@
   window.DrumAudio = {
     get, resume, heardAt, audioTimeFor, play, click, loadSamples,
     samplesState: () => samplesState,
+    lastPlayed: () => lastPlayed,
     // A disposable bus for scheduled playback: disconnect() it to silence everything queued on it.
     bus(kind) { get(); const b = ctx.createGain(); b.connect(kind === 'click' ? clickGain : kitGain); return b; },
     setKitVolume(x) { get(); kitGain.gain.value = x; },
