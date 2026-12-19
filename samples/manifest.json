@@ -1,463 +1,201 @@
 {
- "version": 2,
+ "version": 3,
  "kit": "Naked Drums (Wilkinson Audio)",
  "sounds": {
   "kick": {
    "gain": 1.0,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 27,
-     "files": [
-      "kick_v27_1.ogg",
-      "kick_v27_2.ogg",
-      "kick_v27_3.ogg"
-     ]
-    },
-    {
-     "lo": 28,
-     "hi": 52,
-     "files": [
-      "kick_v52_1.ogg",
-      "kick_v52_2.ogg",
-      "kick_v52_3.ogg"
-     ]
-    },
-    {
-     "lo": 53,
-     "hi": 77,
-     "files": [
-      "kick_v77_1.ogg",
-      "kick_v77_2.ogg",
-      "kick_v77_3.ogg"
-     ]
-    },
-    {
-     "lo": 78,
-     "hi": 102,
-     "files": [
-      "kick_v102_1.ogg",
-      "kick_v102_2.ogg",
-      "kick_v102_3.ogg"
-     ]
-    },
-    {
-     "lo": 103,
-     "hi": 127,
-     "files": [
-      "kick_v127_1.ogg",
-      "kick_v127_2.ogg",
-      "kick_v127_3.ogg"
-     ]
-    }
+   "ranked": [
+    "kick_01.ogg",
+    "kick_02.ogg",
+    "kick_03.ogg",
+    "kick_04.ogg",
+    "kick_05.ogg",
+    "kick_06.ogg",
+    "kick_07.ogg",
+    "kick_08.ogg",
+    "kick_09.ogg",
+    "kick_10.ogg",
+    "kick_11.ogg",
+    "kick_12.ogg",
+    "kick_13.ogg",
+    "kick_14.ogg",
+    "kick_15.ogg",
+    "kick_16.ogg"
    ]
   },
   "snare": {
    "gain": 1.0,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 27,
-     "files": [
-      "snare_v27_1.ogg",
-      "snare_v27_2.ogg",
-      "snare_v27_3.ogg"
-     ]
-    },
-    {
-     "lo": 28,
-     "hi": 52,
-     "files": [
-      "snare_v52_1.ogg",
-      "snare_v52_2.ogg",
-      "snare_v52_3.ogg"
-     ]
-    },
-    {
-     "lo": 53,
-     "hi": 77,
-     "files": [
-      "snare_v77_1.ogg",
-      "snare_v77_2.ogg",
-      "snare_v77_3.ogg"
-     ]
-    },
-    {
-     "lo": 78,
-     "hi": 102,
-     "files": [
-      "snare_v102_1.ogg",
-      "snare_v102_2.ogg",
-      "snare_v102_3.ogg"
-     ]
-    },
-    {
-     "lo": 103,
-     "hi": 127,
-     "files": [
-      "snare_v127_1.ogg",
-      "snare_v127_2.ogg",
-      "snare_v127_3.ogg"
-     ]
-    }
+   "ranked": [
+    "snare_01.ogg",
+    "snare_02.ogg",
+    "snare_03.ogg",
+    "snare_04.ogg",
+    "snare_05.ogg",
+    "snare_06.ogg",
+    "snare_07.ogg",
+    "snare_08.ogg",
+    "snare_09.ogg",
+    "snare_10.ogg",
+    "snare_11.ogg",
+    "snare_12.ogg",
+    "snare_13.ogg",
+    "snare_14.ogg",
+    "snare_15.ogg",
+    "snare_16.ogg"
    ]
   },
   "hh_closed": {
-   "gain": 0.631,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "hh_closed_v43_1.ogg",
-      "hh_closed_v43_2.ogg",
-      "hh_closed_v43_3.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "hh_closed_v85_1.ogg",
-      "hh_closed_v85_2.ogg",
-      "hh_closed_v85_3.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "hh_closed_v127_1.ogg",
-      "hh_closed_v127_2.ogg",
-      "hh_closed_v127_3.ogg"
-     ]
-    }
+   "gain": 0.447,
+   "ranked": [
+    "hh_closed_01.ogg",
+    "hh_closed_02.ogg",
+    "hh_closed_03.ogg",
+    "hh_closed_04.ogg",
+    "hh_closed_05.ogg",
+    "hh_closed_06.ogg",
+    "hh_closed_07.ogg",
+    "hh_closed_08.ogg",
+    "hh_closed_09.ogg",
+    "hh_closed_10.ogg"
    ]
   },
   "hh_half": {
-   "gain": 0.631,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "hh_half_v43_1.ogg",
-      "hh_half_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "hh_half_v85_1.ogg",
-      "hh_half_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "hh_half_v127_1.ogg",
-      "hh_half_v127_2.ogg"
-     ]
-    }
+   "gain": 0.501,
+   "ranked": [
+    "hh_half_01.ogg",
+    "hh_half_02.ogg",
+    "hh_half_03.ogg",
+    "hh_half_04.ogg",
+    "hh_half_05.ogg",
+    "hh_half_06.ogg",
+    "hh_half_07.ogg",
+    "hh_half_08.ogg"
    ]
   },
   "hh_open": {
-   "gain": 0.708,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "hh_open_v43_1.ogg",
-      "hh_open_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "hh_open_v85_1.ogg",
-      "hh_open_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "hh_open_v127_1.ogg",
-      "hh_open_v127_2.ogg"
-     ]
-    }
+   "gain": 0.562,
+   "ranked": [
+    "hh_open_01.ogg",
+    "hh_open_02.ogg",
+    "hh_open_03.ogg",
+    "hh_open_04.ogg",
+    "hh_open_05.ogg",
+    "hh_open_06.ogg",
+    "hh_open_07.ogg",
+    "hh_open_08.ogg"
    ]
   },
   "hh_pedal": {
-   "gain": 0.398,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 127,
-     "files": [
-      "hh_pedal_v127_1.ogg",
-      "hh_pedal_v127_2.ogg",
-      "hh_pedal_v127_3.ogg",
-      "hh_pedal_v127_4.ogg"
-     ]
-    }
+   "gain": 0.282,
+   "ranked": [
+    "hh_pedal_01.ogg",
+    "hh_pedal_02.ogg",
+    "hh_pedal_03.ogg",
+    "hh_pedal_04.ogg",
+    "hh_pedal_05.ogg",
+    "hh_pedal_06.ogg"
    ]
   },
   "tom1": {
    "gain": 0.794,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "tom1_v43_1.ogg",
-      "tom1_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "tom1_v85_1.ogg",
-      "tom1_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "tom1_v127_1.ogg",
-      "tom1_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "tom1_01.ogg",
+    "tom1_02.ogg",
+    "tom1_03.ogg",
+    "tom1_04.ogg",
+    "tom1_05.ogg",
+    "tom1_06.ogg",
+    "tom1_07.ogg",
+    "tom1_08.ogg"
    ]
   },
   "tom2": {
    "gain": 0.794,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "tom2_v43_1.ogg",
-      "tom2_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "tom2_v85_1.ogg",
-      "tom2_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "tom2_v127_1.ogg",
-      "tom2_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "tom2_01.ogg",
+    "tom2_02.ogg",
+    "tom2_03.ogg",
+    "tom2_04.ogg",
+    "tom2_05.ogg",
+    "tom2_06.ogg",
+    "tom2_07.ogg",
+    "tom2_08.ogg"
    ]
   },
   "tom3": {
    "gain": 0.794,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "tom3_v43_1.ogg",
-      "tom3_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "tom3_v85_1.ogg",
-      "tom3_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "tom3_v127_1.ogg",
-      "tom3_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "tom3_01.ogg",
+    "tom3_02.ogg",
+    "tom3_03.ogg",
+    "tom3_04.ogg",
+    "tom3_05.ogg",
+    "tom3_06.ogg",
+    "tom3_07.ogg",
+    "tom3_08.ogg"
    ]
   },
   "tom4": {
    "gain": 0.794,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "tom4_v43_1.ogg",
-      "tom4_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "tom4_v85_1.ogg",
-      "tom4_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "tom4_v127_1.ogg",
-      "tom4_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "tom4_01.ogg",
+    "tom4_02.ogg",
+    "tom4_03.ogg",
+    "tom4_04.ogg",
+    "tom4_05.ogg",
+    "tom4_06.ogg",
+    "tom4_07.ogg",
+    "tom4_08.ogg"
    ]
   },
   "crash1": {
    "gain": 0.501,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "crash1_v43_1.ogg",
-      "crash1_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "crash1_v85_1.ogg",
-      "crash1_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "crash1_v127_1.ogg",
-      "crash1_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "crash1_01.ogg",
+    "crash1_02.ogg",
+    "crash1_03.ogg",
+    "crash1_04.ogg",
+    "crash1_05.ogg",
+    "crash1_06.ogg"
    ]
   },
   "crash2": {
    "gain": 0.501,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "crash2_v43_1.ogg",
-      "crash2_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "crash2_v85_1.ogg",
-      "crash2_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "crash2_v127_1.ogg",
-      "crash2_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "crash2_01.ogg",
+    "crash2_02.ogg",
+    "crash2_03.ogg",
+    "crash2_04.ogg",
+    "crash2_05.ogg",
+    "crash2_06.ogg"
    ]
   },
   "ride": {
    "gain": 0.355,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 43,
-     "files": [
-      "ride_v43_1.ogg",
-      "ride_v43_2.ogg"
-     ]
-    },
-    {
-     "lo": 44,
-     "hi": 85,
-     "files": [
-      "ride_v85_1.ogg",
-      "ride_v85_2.ogg"
-     ]
-    },
-    {
-     "lo": 86,
-     "hi": 127,
-     "files": [
-      "ride_v127_1.ogg",
-      "ride_v127_2.ogg"
-     ]
-    }
+   "ranked": [
+    "ride_01.ogg",
+    "ride_02.ogg",
+    "ride_03.ogg",
+    "ride_04.ogg",
+    "ride_05.ogg",
+    "ride_06.ogg",
+    "ride_07.ogg",
+    "ride_08.ogg"
    ]
   },
   "ride_bell": {
    "gain": 0.398,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 127,
-     "files": [
-      "ride_bell_v127_1.ogg",
-      "ride_bell_v127_2.ogg",
-      "ride_bell_v127_3.ogg",
-      "ride_bell_v127_4.ogg"
-     ]
-    }
-   ]
-  },
-  "snare_rim": {
-   "gain": 1.06,
-   "layers": [
-    {
-     "lo": 1,
-     "hi": 60,
-     "files": [
-      "snare_rim_v60_1.ogg",
-      "snare_rim_v60_2.ogg",
-      "snare_rim_v60_3.ogg"
-     ]
-    },
-    {
-     "lo": 61,
-     "hi": 100,
-     "files": [
-      "snare_rim_v100_1.ogg",
-      "snare_rim_v100_2.ogg",
-      "snare_rim_v100_3.ogg"
-     ]
-    },
-    {
-     "lo": 101,
-     "hi": 127,
-     "files": [
-      "snare_rim_v127_1.ogg",
-      "snare_rim_v127_2.ogg",
-      "snare_rim_v127_3.ogg"
-     ]
-    }
+   "ranked": [
+    "ride_bell_01.ogg",
+    "ride_bell_02.ogg",
+    "ride_bell_03.ogg",
+    "ride_bell_04.ogg",
+    "ride_bell_05.ogg",
+    "ride_bell_06.ogg"
    ]
   }
  },
  "peak": 0.9,
- "credit": "Naked Drums by Wilkinson Audio (SFZ version by kinwie), CC BY 4.0. Mixed, trimmed and re-encoded for this app."
+ "credit": "Naked Drums by Wilkinson Audio (SFZ version by kinwie), CC BY 4.0. Mixed, trimmed and re-encoded for this app.",
+ "note": "Each sound is 'ranked': recordings ordered from softest to loudest, picked by velocity like the demo clips. A rimshot plays a harder snare hit (snare +20 velocity)."
 }

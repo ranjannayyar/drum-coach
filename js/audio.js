@@ -15,7 +15,12 @@
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
-      kitGain = ctx.createGain(); kitGain.gain.value = 0.8; kitGain.connect(master);
+      // The kit plays about as loud as the demo clips Ranjan picked it from, with a
+      // limiter that only catches the loudest peaks so the balance between drums is kept.
+      const makeup = ctx.createGain(); makeup.gain.value = 2.8;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.1;
+      kitGain = ctx.createGain(); kitGain.gain.value = 0.8; kitGain.connect(makeup); makeup.connect(limiter); limiter.connect(master);
       clickGain = ctx.createGain(); clickGain.gain.value = 0.6; clickGain.connect(master);
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noise.getChannelData(0);
@@ -118,9 +123,9 @@
   }
 
   // ---------- sampled kit ("Naked Drums" by Wilkinson Audio, CC BY 4.0, see samples/README.md) ----------
-  // Each sound has up to five velocity layers, each with a few recorded variations
-  // (round robins) that take turns, so repeated hits don't sound like a machine gun.
-  let samples = null;      // { name: { gain, peak, layers: [{ lo, hi, buffers: [AudioBuffer], next }] } }
+  // Most sounds are a list of recordings ordered softest to loudest ("ranked"), picked the same
+  // way as the demo clips Ranjan chose the kit from.
+  let samples = null;      // { name: { gain, peak, ranked: [AudioBuffer] } or { ..., layers: [{ lo, hi, buffers, next }] } }
   let samplesState = 'idle';
   const SAMPLE_FOR = {
     kick: 'kick', snare: 'snare', snare_rim: 'snare_rim',
@@ -128,8 +133,7 @@
     crash1: 'crash1', crash2: 'crash2', ride: 'ride', ride_bell: 'ride_bell',
     hh_closed: 'hh_closed', hh_pedal: 'hh_pedal', hh_open: 'hh_open',
   };
-  // Naked Drums has no rimshot recording: samples/snare_rim_* are made from a snare hit plus
-  // the kit's rim (cross-stick) click. Without them, a rimshot plays a harder snare hit.
+  // Naked Drums has no rimshot recording, so a rimshot plays a harder snare hit (Ranjan's choice).
   const FALLBACK = { snare_rim: ['snare', 20] };
   let hatVoice = null;
 
@@ -142,14 +146,15 @@
       const peak = manifest.peak || 0.9;
       const out = {};
       await Promise.all(Object.entries(manifest.sounds).map(async ([name, snd]) => {
-        out[name] = {
-          gain: snd.gain || 1, peak,
-          layers: await Promise.all(snd.layers.map(async l => ({
-            lo: l.lo, hi: l.hi, next: 0,
-            buffers: await Promise.all(l.files.map(async f =>
-              c.decodeAudioData(await (await fetch(base + f)).arrayBuffer()))),
-          }))),
-        };
+        const decode = async f => c.decodeAudioData(await (await fetch(base + f)).arrayBuffer());
+        out[name] = snd.ranked
+          ? { gain: snd.gain || 1, peak, last: -1, ranked: await Promise.all(snd.ranked.map(decode)) }
+          : {
+            gain: snd.gain || 1, peak,
+            layers: await Promise.all(snd.layers.map(async l => ({
+              lo: l.lo, hi: l.hi, next: 0, buffers: await Promise.all(l.files.map(decode)),
+            }))),
+          };
       }));
       samples = out; samplesState = 'ready';
     } catch (e) {
@@ -177,10 +182,20 @@
     const c = get();
     const t = Math.max(when || 0, c.currentTime);
     const vel = Math.max(1, Math.min(127, Math.round(velocity + boost)));
-    const layer = snd.layers.find(l => vel >= l.lo && vel <= l.hi) || snd.layers[snd.layers.length - 1];
-    const buffer = layer.buffers[layer.next++ % layer.buffers.length];
-    // Soft hits stay audible: a floor plus a gentle curve (ghost notes and soft hi-hats matter).
-    const target = 0.75 * snd.gain * (0.1 + 0.9 * Math.pow(vel / 127, 1.2));
+    let buffer;
+    if (snd.ranked) {
+      // Recordings are ordered softest to loudest. Like the demo clips: go to the spot that
+      // matches the velocity and pick one of the three nearest, never the same one twice running.
+      const n = snd.ranked.length, pos = Math.round((vel / 127) * (n - 1));
+      const near = [pos - 1, pos, pos + 1].filter(i => i >= 0 && i < n && i !== snd.last);
+      const i = near[Math.floor(Math.random() * near.length)];
+      snd.last = i; buffer = snd.ranked[i];
+    } else {
+      const layer = snd.layers.find(l => vel >= l.lo && vel <= l.hi) || snd.layers[snd.layers.length - 1];
+      buffer = layer.buffers[layer.next++ % layer.buffers.length];
+    }
+    // Same velocity curve as the demo clips Ranjan picked the kit from.
+    const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);
     const src = c.createBufferSource(); src.buffer = buffer;
     const g = c.createGain(); g.gain.value = Math.min(6, target / snd.peak);
     src.connect(g); g.connect(dest || kitGain);
