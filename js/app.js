@@ -69,7 +69,7 @@
     el.addEventListener('click', () => audition(PIECE_DEFAULT_ZONE[pieceId] || pieceId, 0));
   });
   window.DrumAudio.loadSamples().then(state => {
-    document.getElementById('sc-source').textContent = state === 'ready' ? 'Sounds: recorded acoustic kit' : 'Sounds: synthesised (recorded kit failed to load)';
+    document.getElementById('sc-source').textContent = state === 'ready' ? 'Sounds: Naked Drums (recorded acoustic kit)' : 'Sounds: synthesised (recorded kit failed to load)';
   });
 
   // ---------- Live hit handling ----------

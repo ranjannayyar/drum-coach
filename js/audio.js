@@ -117,16 +117,19 @@
     }
   }
 
-  // ---------- sampled kit (CC0 "Virtuosity Drums", see samples/README.md) ----------
-  // Each sound has a soft and a hard recording; velocity picks the layer and sets the volume.
-  let samples = null;      // { name: [{ buffer, peak }, { buffer, peak }] } soft, hard
+  // ---------- sampled kit ("Naked Drums" by Wilkinson Audio, CC BY 4.0, see samples/README.md) ----------
+  // Each sound has up to five velocity layers, each with a few recorded variations
+  // (round robins) that take turns, so repeated hits don't sound like a machine gun.
+  let samples = null;      // { name: { gain, peak, layers: [{ lo, hi, buffers: [AudioBuffer], next }] } }
   let samplesState = 'idle';
   const SAMPLE_FOR = {
-    kick: ['kick', 1], snare: ['snare', 1], snare_rim: ['snare_rim', 1],
-    tom1: ['tom_hi', 1.12], tom2: ['tom_hi', 0.94], tom3: ['tom_lo', 1.12], tom4: ['tom_lo', 0.95],
-    crash1: ['crash1', 1], crash2: ['crash2', 1], ride: ['ride', 1], ride_bell: ['ride_bell', 1],
-    hh_closed: ['hh_closed', 1], hh_pedal: ['hh_pedal', 1], hh_open: ['hh_open', 1],
+    kick: 'kick', snare: 'snare', snare_rim: 'snare',
+    tom1: 'tom1', tom2: 'tom2', tom3: 'tom3', tom4: 'tom4',
+    crash1: 'crash1', crash2: 'crash2', ride: 'ride', ride_bell: 'ride_bell',
+    hh_closed: 'hh_closed', hh_pedal: 'hh_pedal', hh_open: 'hh_open',
   };
+  // The kit has no rimshot recording, so a rimshot plays a harder snare hit.
+  const VEL_BOOST = { snare_rim: 20 };
   let hatVoice = null;
 
   async function loadSamples(base = 'samples/') {
@@ -135,12 +138,17 @@
     try {
       const c = get();
       const manifest = await (await fetch(base + 'manifest.json')).json();
+      const peak = manifest.peak || 0.9;
       const out = {};
-      await Promise.all(Object.entries(manifest).map(async ([name, layers]) => {
-        out[name] = await Promise.all(layers.map(async l => ({
-          peak: l.peak,
-          buffer: await c.decodeAudioData(await (await fetch(base + l.file)).arrayBuffer()),
-        })));
+      await Promise.all(Object.entries(manifest.sounds).map(async ([name, snd]) => {
+        out[name] = {
+          gain: snd.gain || 1, peak,
+          layers: await Promise.all(snd.layers.map(async l => ({
+            lo: l.lo, hi: l.hi, next: 0,
+            buffers: await Promise.all(l.files.map(async f =>
+              c.decodeAudioData(await (await fetch(base + f)).arrayBuffer()))),
+          }))),
+        };
       }));
       samples = out; samplesState = 'ready';
     } catch (e) {
@@ -159,19 +167,19 @@
   }
 
   function samplePlay(zone, velocity, when, openness, dest) {
-    const map = SAMPLE_FOR[zone];
-    if (!map) return false;
-    let [name, rate] = map;
+    let name = SAMPLE_FOR[zone];
+    if (!name) return false;
     if (zone.startsWith('hh_')) name = hatSample(zone, openness);
-    const layers = samples[name];
-    if (!layers) return false;
+    const snd = samples[name];
+    if (!snd) return false;
     const c = get();
     const t = Math.max(when || 0, c.currentTime);
-    const v = Math.max(1, Math.min(127, velocity)) / 127;
-    const layer = layers.length > 1 && velocity < 72 ? layers[0] : layers[layers.length - 1];
-    const target = 0.75 * Math.pow(v, 1.6);
-    const src = c.createBufferSource(); src.buffer = layer.buffer; src.playbackRate.value = rate;
-    const g = c.createGain(); g.gain.value = Math.min(6, target / layer.peak);
+    const vel = Math.max(1, Math.min(127, Math.round(velocity + (VEL_BOOST[zone] || 0))));
+    const layer = snd.layers.find(l => vel >= l.lo && vel <= l.hi) || snd.layers[snd.layers.length - 1];
+    const buffer = layer.buffers[layer.next++ % layer.buffers.length];
+    const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);
+    const src = c.createBufferSource(); src.buffer = buffer;
+    const g = c.createGain(); g.gain.value = Math.min(6, target / snd.peak);
     src.connect(g); g.connect(dest || kitGain);
     // A new hi-hat sound cuts off the previous one, like a real hi-hat closing.
     if (zone.startsWith('hh_')) {

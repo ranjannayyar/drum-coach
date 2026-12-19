@@ -113,7 +113,7 @@ Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file
 
 ## Credits
 
-Reference grooves: **Groove MIDI Dataset** by Google LLC (Gillick, Roberts, Engel, Eck and Bamman, ICML 2019), [magenta.tensorflow.org/datasets/groove](https://magenta.tensorflow.org/datasets/groove), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: converted from MIDI to the app's groove notation, reduced to repeating 1-bar patterns, fills and duplicates left out (`tools/build-library.js`). Drum samples: see `samples/README.md`.
+Reference grooves: **Groove MIDI Dataset** by Google LLC (Gillick, Roberts, Engel, Eck and Bamman, ICML 2019), [magenta.tensorflow.org/datasets/groove](https://magenta.tensorflow.org/datasets/groove), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: converted from MIDI to the app's groove notation, reduced to repeating 1-bar patterns, fills and duplicates left out (`tools/build-library.js`). Drum sounds: **Naked Drums** by Wilkinson Audio (SFZ by kinwie), [github.com/sfzinstruments/WilkinsonAudio.NakedDrums](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: microphones mixed to stereo, a subset of the recorded variations kept, trimmed and re-encoded (see `samples/README.md`).
 
 ## How it works
 
@@ -124,7 +124,7 @@ Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthr
 - `js/kitmap.js` — the saved note → zone map and hi-hat pedal range (in `localStorage`). If the kit sends the same note for open and closed hi-hat, it's mapped to "hi-hat (by pedal)" and resolved using the CC4 position at the moment of the hit.
 - `js/calibration.js` — the step-by-step calibration wizard.
 - `js/app.js` — the Live view, hit log, keyboard test mode and wiring.
-- `js/audio.js` — shared Web Audio context, the drum sounds and the click. Playback uses recorded acoustic samples from `samples/` (CC0 *Virtuosity Drums*, soft + hard layer per sound, hi-hat closed/half/open chosen by pedal position), with synthesised sounds as a fallback.
+- `js/audio.js` — shared Web Audio context, the drum sounds and the click. Playback uses recorded acoustic samples from `samples/` (*Naked Drums*, CC BY 4.0: up to five velocity layers per sound with a few alternating variations each, hi-hat closed/half/open chosen by pedal position), with synthesised sounds as a fallback.
 - `js/recorder.js` — click scheduling, recording takes, saved takes (`localStorage`), playback. Hit times are ms from beat 1 after the count-in, measured against when the click is actually heard.
 - `js/analysis.js` — timing analysis: nearest grid note (auto-picks 8ths, 16ths or triplets; the grid follows you if you drift, so a rushed beat is read as an early beat, not the 16th before it), early/late per hit, push/drag, consistency, tempo drift, velocity evenness, hi-hat accents by position.
 - `js/report.js` — the timing report UI and early/late chart.
