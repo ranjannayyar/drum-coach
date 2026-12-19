@@ -29,8 +29,9 @@ main { padding: 20px; }
 
 /* Live view */
 .live-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 20px; }
-.stage-wrap { display: flex; gap: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-#stage { position: relative; flex: 1; aspect-ratio: 1.45; }
+/* align-self: start keeps the kit from stretching (and overflowing) when the hit list on the right grows. */
+.stage-wrap { align-self: start; min-width: 0; display: flex; gap: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+#stage { position: relative; flex: 1; min-width: 0; aspect-ratio: 1.45; }
 .piece { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%) scale(1); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 2px solid var(--line); background: var(--drum); user-select: none; transition: background .25s, box-shadow .25s; }
 .piece.cymbal { background: var(--cymbal); border-color: #5a5030; }
@@ -42,7 +43,7 @@ main { padding: 20px; }
   0% { background: rgba(255, 176, 32, var(--glow)); box-shadow: 0 0 calc(40px * var(--glow)) rgba(255, 176, 32, var(--glow)); transform: translate(-50%, -50%) scale(var(--scale)); }
   100% { transform: translate(-50%, -50%) scale(1); }
 }
-.hh-meter { width: 70px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hh-meter { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .hh-bar { flex: 1; width: 22px; border: 1px solid var(--line); border-radius: 11px; position: relative; overflow: hidden; background: #0c0f12; min-height: 160px; }
 #hh-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 0; background: var(--accent); transition: height .08s; }
 .hh-label { text-align: center; font-size: 12px; }
