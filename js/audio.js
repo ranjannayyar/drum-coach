@@ -201,7 +201,7 @@
     if (snd.soften) {
       // Quieter hits a little darker, like a real drum played softly (ghost notes).
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
-      lp.frequency.value = 2500 + 15000 * Math.pow(vel / 127, 2);
+      lp.frequency.value = 6000 + 12000 * Math.pow(vel / 127, 2);
       src.connect(lp); lp.connect(g);
     } else src.connect(g);
     g.connect(dest || kitGain);
