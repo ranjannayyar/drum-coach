@@ -133,8 +133,8 @@
     crash1: 'crash1', crash2: 'crash2', ride: 'ride', ride_bell: 'ride_bell',
     hh_closed: 'hh_closed', hh_pedal: 'hh_pedal', hh_open: 'hh_open',
   };
-  // Naked Drums has no rimshot recording, so a rimshot plays a harder snare hit (Ranjan's choice).
-  const FALLBACK = { snare_rim: ['snare', 20] };
+  // Naked Drums has no rimshot recording, so a rimshot plays the same snare a bit harder (Ranjan's choice).
+  const FALLBACK = { snare_rim: ['snare', 12] };
   let hatVoice = null;
 
   async function loadSamples(base = 'samples/') {
@@ -148,7 +148,7 @@
       await Promise.all(Object.entries(manifest.sounds).map(async ([name, snd]) => {
         const decode = async f => c.decodeAudioData(await (await fetch(base + f)).arrayBuffer());
         out[name] = snd.ranked
-          ? { gain: snd.gain || 1, peak, last: -1, ranked: await Promise.all(snd.ranked.map(decode)) }
+          ? { gain: snd.gain || 1, peak, last: -1, soften: !!snd.soften, ranked: await Promise.all(snd.ranked.map(decode)) }
           : {
             gain: snd.gain || 1, peak,
             layers: await Promise.all(snd.layers.map(async l => ({
@@ -198,7 +198,13 @@
     const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);
     const src = c.createBufferSource(); src.buffer = buffer;
     const g = c.createGain(); g.gain.value = Math.min(6, target / snd.peak);
-    src.connect(g); g.connect(dest || kitGain);
+    if (snd.soften) {
+      // Quieter hits a little darker, like a real drum played softly (ghost notes).
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
+      lp.frequency.value = 2500 + 15000 * Math.pow(vel / 127, 2);
+      src.connect(lp); lp.connect(g);
+    } else src.connect(g);
+    g.connect(dest || kitGain);
     // A new hi-hat sound cuts off the previous one, like a real hi-hat closing.
     if (zone.startsWith('hh_')) {
       if (hatVoice) { hatVoice.gain.setTargetAtTime(0, t, 0.012); }

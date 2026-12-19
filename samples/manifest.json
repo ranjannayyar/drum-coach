@@ -26,23 +26,18 @@
   "snare": {
    "gain": 1.0,
    "ranked": [
-    "snare_01.ogg",
-    "snare_02.ogg",
-    "snare_03.ogg",
     "snare_04.ogg",
     "snare_05.ogg",
     "snare_06.ogg",
     "snare_07.ogg",
     "snare_08.ogg",
-    "snare_09.ogg",
-    "snare_10.ogg",
     "snare_11.ogg",
     "snare_12.ogg",
     "snare_13.ogg",
     "snare_14.ogg",
-    "snare_15.ogg",
-    "snare_16.ogg"
-   ]
+    "snare_15.ogg"
+   ],
+   "soften": true
   },
   "hh_closed": {
    "gain": 0.447,
@@ -197,5 +192,5 @@
  },
  "peak": 0.9,
  "credit": "Naked Drums by Wilkinson Audio (SFZ version by kinwie), CC BY 4.0. Mixed, trimmed and re-encoded for this app.",
- "note": "Each sound is 'ranked': recordings ordered from softest to loudest, picked by velocity like the demo clips. A rimshot plays a harder snare hit (snare +20 velocity)."
+ "note": "Each sound is 'ranked': recordings ordered from softest to loudest, picked by velocity like the demo clips. A rimshot plays a harder snare hit (snare +20 velocity). The snare keeps only recordings with the same full, round tone (01-03, 09, 10 and 16 are brighter and are left out) so hits sound like one drum; 'soften' darkens quieter hits a little, like a real ghost note."
 }
