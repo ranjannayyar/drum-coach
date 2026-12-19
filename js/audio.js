@@ -179,7 +179,8 @@
     const vel = Math.max(1, Math.min(127, Math.round(velocity + boost)));
     const layer = snd.layers.find(l => vel >= l.lo && vel <= l.hi) || snd.layers[snd.layers.length - 1];
     const buffer = layer.buffers[layer.next++ % layer.buffers.length];
-    const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);
+    // Soft hits stay audible: a floor plus a gentle curve (ghost notes and soft hi-hats matter).
+    const target = 0.75 * snd.gain * (0.1 + 0.9 * Math.pow(vel / 127, 1.2));
     const src = c.createBufferSource(); src.buffer = buffer;
     const g = c.createGain(); g.gain.value = Math.min(6, target / snd.peak);
     src.connect(g); g.connect(dest || kitGain);
