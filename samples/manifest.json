@@ -424,6 +424,38 @@
      ]
     }
    ]
+  },
+  "snare_rim": {
+   "gain": 1.06,
+   "layers": [
+    {
+     "lo": 1,
+     "hi": 60,
+     "files": [
+      "snare_rim_v60_1.ogg",
+      "snare_rim_v60_2.ogg",
+      "snare_rim_v60_3.ogg"
+     ]
+    },
+    {
+     "lo": 61,
+     "hi": 100,
+     "files": [
+      "snare_rim_v100_1.ogg",
+      "snare_rim_v100_2.ogg",
+      "snare_rim_v100_3.ogg"
+     ]
+    },
+    {
+     "lo": 101,
+     "hi": 127,
+     "files": [
+      "snare_rim_v127_1.ogg",
+      "snare_rim_v127_2.ogg",
+      "snare_rim_v127_3.ogg"
+     ]
+    }
+   ]
   }
  },
  "peak": 0.9,

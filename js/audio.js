@@ -123,13 +123,14 @@
   let samples = null;      // { name: { gain, peak, layers: [{ lo, hi, buffers: [AudioBuffer], next }] } }
   let samplesState = 'idle';
   const SAMPLE_FOR = {
-    kick: 'kick', snare: 'snare', snare_rim: 'snare',
+    kick: 'kick', snare: 'snare', snare_rim: 'snare_rim',
     tom1: 'tom1', tom2: 'tom2', tom3: 'tom3', tom4: 'tom4',
     crash1: 'crash1', crash2: 'crash2', ride: 'ride', ride_bell: 'ride_bell',
     hh_closed: 'hh_closed', hh_pedal: 'hh_pedal', hh_open: 'hh_open',
   };
-  // The kit has no rimshot recording, so a rimshot plays a harder snare hit.
-  const VEL_BOOST = { snare_rim: 20 };
+  // Naked Drums has no rimshot recording: samples/snare_rim_* are made from a snare hit plus
+  // the kit's rim (cross-stick) click. Without them, a rimshot plays a harder snare hit.
+  const FALLBACK = { snare_rim: ['snare', 20] };
   let hatVoice = null;
 
   async function loadSamples(base = 'samples/') {
@@ -170,11 +171,12 @@
     let name = SAMPLE_FOR[zone];
     if (!name) return false;
     if (zone.startsWith('hh_')) name = hatSample(zone, openness);
-    const snd = samples[name];
+    let snd = samples[name], boost = 0;
+    if (!snd && FALLBACK[zone]) { snd = samples[FALLBACK[zone][0]]; boost = FALLBACK[zone][1]; }
     if (!snd) return false;
     const c = get();
     const t = Math.max(when || 0, c.currentTime);
-    const vel = Math.max(1, Math.min(127, Math.round(velocity + (VEL_BOOST[zone] || 0))));
+    const vel = Math.max(1, Math.min(127, Math.round(velocity + boost)));
     const layer = snd.layers.find(l => vel >= l.lo && vel <= l.hi) || snd.layers[snd.layers.length - 1];
     const buffer = layer.buffers[layer.next++ % layer.buffers.length];
     const target = 0.75 * snd.gain * Math.pow(vel / 127, 1.4);

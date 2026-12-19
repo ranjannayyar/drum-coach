@@ -12,6 +12,7 @@ was kept with 2–4 of its 10 recorded variations; hits were trimmed and faded, 
 and encoded as Opus (`.ogg`). `manifest.json` lists the layers, their velocity ranges and a
 per-sound mix level. Kit: Yamaha Recording Custom shells (22" kick, 10/12/13/16" toms used
 as toms 1–4), Ayotte 14" snare, Sabian/Zildjian cymbals. The kit has no rimshot
-recording, so rimshots play a harder snare hit.
+recording, so the rimshot sounds (`snare_rim_*`) are made by mixing a snare hit (three loudness
+layers) with the kit's cross-stick click and brightening the result.
 
 Previously the app used CC0 *Virtuosity Drums* samples.
