@@ -138,8 +138,13 @@
   const FALLBACK = { snare_rim: ['snare', 6] };
   let hatVoice = null;
 
-  async function loadSamples(base = 'samples/') {
-    if (samplesState !== 'idle') return samplesState;
+  let loading = null;     // promise of the sample load, so playback can wait for it
+  let loadErrors = [];    // files that could not be fetched or decoded
+  function loadSamples(base = 'samples/') {
+    if (!loading) loading = doLoad(base);
+    return loading;
+  }
+  async function doLoad(base) {
     samplesState = 'loading';
     try {
       const c = get();
@@ -148,20 +153,32 @@
       const manifest = await (await fetch(base + 'manifest.json' + bust, { cache: 'no-store' })).json();
       const peak = manifest.peak || 0.9;
       const out = {};
+      // A file that fails is skipped (and reported) instead of losing the whole kit.
+      const decode = async f => {
+        try {
+          const r = await fetch(base + f + bust, { cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const b = await c.decodeAudioData(await r.arrayBuffer()); b.file = f; return b;
+        } catch (e) { loadErrors.push(`${f}: ${e.message || e}`); return null; }
+      };
+      const ok = list => list.filter(Boolean);
       await Promise.all(Object.entries(manifest.sounds).map(async ([name, snd]) => {
-        const decode = async f => { const b = await c.decodeAudioData(await (await fetch(base + f + bust)).arrayBuffer()); b.file = f; return b; };
-        out[name] = snd.ranked
-          ? { gain: snd.gain || 1, peak, last: -1, soften: !!snd.soften, ranked: await Promise.all(snd.ranked.map(decode)) }
-          : {
-            gain: snd.gain || 1, peak,
-            layers: await Promise.all(snd.layers.map(async l => ({
-              lo: l.lo, hi: l.hi, next: 0, buffers: await Promise.all(l.files.map(decode)),
-            }))),
-          };
+        if (snd.ranked) {
+          const ranked = ok(await Promise.all(snd.ranked.map(decode)));
+          if (ranked.length) out[name] = { gain: snd.gain || 1, peak, last: -1, soften: !!snd.soften, ranked };
+        } else {
+          const layers = (await Promise.all(snd.layers.map(async l => ({
+            lo: l.lo, hi: l.hi, next: 0, buffers: ok(await Promise.all(l.files.map(decode))),
+          })))).filter(l => l.buffers.length);
+          if (layers.length) out[name] = { gain: snd.gain || 1, peak, layers };
+        }
       }));
+      if (!Object.keys(out).length) throw new Error(loadErrors[0] || 'no sounds');
       samples = out; samplesState = 'ready';
+      if (loadErrors.length) console.warn('Some drum samples failed to load:', loadErrors);
     } catch (e) {
       console.warn('Drum samples could not be loaded; using synthesised sounds.', e);
+      if (!loadErrors.length) loadErrors.push(String(e.message || e));
       samplesState = 'failed';
     }
     return samplesState;
@@ -237,6 +254,9 @@
     get, resume, heardAt, audioTimeFor, play, click, loadSamples,
     samplesState: () => samplesState,
     lastPlayed: () => lastPlayed,
+    loadErrors: () => loadErrors.slice(),
+    // Resolves once the recorded kit is ready (or failed), so playback never starts on stand-in sounds.
+    ready: () => loadSamples(),
     // A disposable bus for scheduled playback: disconnect() it to silence everything queued on it.
     bus(kind) { get(); const b = ctx.createGain(); b.connect(kind === 'click' ? clickGain : kitGain); return b; },
     setKitVolume(x) { get(); kitGain.gain.value = x; },

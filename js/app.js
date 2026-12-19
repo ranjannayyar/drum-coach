@@ -74,7 +74,12 @@
     el.addEventListener('click', () => audition(PIECE_DEFAULT_ZONE[pieceId] || pieceId, 0));
   });
   window.DrumAudio.loadSamples().then(state => {
-    document.getElementById('sc-source').textContent = state === 'ready' ? 'Sounds: Naked Drums (recorded acoustic kit)' : 'Sounds: synthesised (recorded kit failed to load)';
+    const errs = window.DrumAudio.loadErrors();
+    const el = document.getElementById('sc-source');
+    el.textContent = state === 'ready'
+      ? 'Sounds: Naked Drums (recorded acoustic kit)' + (errs.length ? ` · ${errs.length} file(s) failed: ${errs.slice(0, 3).join('; ')}` : '')
+      : `Sounds: SYNTHESISED stand-ins, the recorded kit failed to load (${errs.slice(0, 2).join('; ')})`;
+    if (state !== 'ready' || errs.length) el.style.color = '#f0883e';
   });
 
   // ---------- Live hit handling ----------

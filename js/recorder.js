@@ -204,6 +204,7 @@
   async function startPlayback(take, fromMs = 0) {
     if (mode === 'recording') return;
     stopPlayback();
+    await A.ready();
     const ctx = await A.resume();
     A.setClickVolume(settings.clickVol); A.setKitVolume(settings.kitVol);
     // fromMs: start part-way through (clicking the timeline). Hits before that point are skipped.
