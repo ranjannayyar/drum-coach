@@ -111,6 +111,10 @@ Grooves are small JSON files (Grooves → *Save groove file* / *Load groove file
 - [ ] Ask the chat for a groove in your own words (e.g. "a syncopated hi-hat variation that sounds jazz inspired"). It appears as a grid in the chat that you can play, compare with yours, play along with and save.
 - [ ] Press **Suggest variations** (optionally type what you want to work on). Do they feel like small steps from your own pattern? Switch *Variation / Yours*, play both, then **● Play along & record** one.
 
+## Credits
+
+Reference grooves: **Groove MIDI Dataset** by Google LLC (Gillick, Roberts, Engel, Eck and Bamman, ICML 2019), [magenta.tensorflow.org/datasets/groove](https://magenta.tensorflow.org/datasets/groove), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: converted from MIDI to the app's groove notation, reduced to repeating 1-bar patterns, fills and duplicates left out (`tools/build-library.js`). Drum samples: see `samples/README.md`.
+
 ## How it works
 
 Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthropic SDK (used when Claude is chosen), bundled into `js/vendor/` (see its README). Gemini is called directly over its REST API.
@@ -129,4 +133,5 @@ Plain HTML/CSS/JavaScript, no build step. The only library is the official Anthr
 - `js/summary.js` — the coach's view of a take: what you played as groove notation (core pattern + each bar), with timing and loudness per bar. Pure code, no AI.
 - `js/ai.js` — the AI behind the coach, with two interchangeable providers: Google Gemini (default; Gemini 4 Argon or 3.8 Flash, REST API with streaming and JSON-schema output) and Anthropic Claude (Opus 5.5 via the bundled SDK, with server-side fallbacks). Keys live only in this browser's `localStorage`.
 - `js/coach.js` — the Coach panel: settings, chat about a take (streaming), and *Build on this* variations (structured JSON output, validated before display). Chats and variations are saved per take in `localStorage` (`drumcoach.coach.v1`).
+- `js/library.js` + `library/gmd-grooves.json` — the reference groove library: about 1,000 one-bar grooves from Google's [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) (CC BY 4.0, Google LLC), converted to the app's notation by `tools/build-library.js` with the transcription engine (feel measured, not taken from the dataset's style labels). When you ask the coach for a groove, the grooves closest to your pattern and request go to the coach as inspiration and are shown under its answer with play buttons.
 - `js/timeline.js` — draws a take on a bars/beats/16ths grid, one lane per kit piece.

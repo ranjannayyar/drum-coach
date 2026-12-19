@@ -233,3 +233,7 @@ tr.changed td { color: var(--accent); }
 .take-head { display: flex; align-items: center; gap: 14px; margin: 20px 0 8px; }
 .take-head .take-title { margin: 0; }
 .take-head .play-btn { padding: 5px 12px; font-size: 13px; }
+.refs { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.refs summary { cursor: pointer; color: var(--muted); }
+.ref-line { color: #9fc5f8; }
+.credit a { color: var(--muted); }

@@ -61,11 +61,13 @@ What you get: a transcription of one take, made by the app from the kit's MIDI (
 
 How to talk: conversational and encouraging but honest, like a good teacher in the room. Be specific: name the bar and the count ("bar 3, the & of 2"). Give one or two things to focus on, not a list of everything. When useful, suggest a concrete exercise with a tempo. When you show a pattern, use the app's notation, one character per step grouped by beat, e.g. "Hi-hat x.x. x.x. x.x. x.x.". Keep answers short (usually under 150 words) unless the player asks for more. Plain text; a short list or **bold** is fine. Only use facts from the transcription; if it can't answer a question (sound, feel, technique you can't see), say so and suggest how the player could check.
 
+Reference grooves: with a request for a groove or variation, the app may attach REFERENCE GROOVES (R1, R2, ...): real grooves played by professional drummers, from Google's Groove MIDI Dataset, picked because they're close to the player's pattern and to what they asked for. Each has the dataset's style label (not always accurate), the feel the app measured (straight or swung), tempo and tracks in the app's notation. Use them as inspiration and as evidence of how real drummers play a style, not as a menu: still build your variation on the player's own pattern, and borrow ideas (a ride pattern, a hi-hat placement, a kick figure, ghost notes) from the references where they fit. Say which reference an idea came from (e.g. "the skip on the ride comes from R2"), and set "inspiredBy" in the groove block to that reference. The app shows the references with play buttons, so you can suggest listening to one. If none of them fits the request, say so briefly and use your own knowledge.
+
 Writing grooves: when the player asks you to create, write, show or vary a groove (e.g. "give me a jazz-inspired syncopated hi-hat variation"), put each groove in a fenced block like this, and the app draws it on a grid they can play, hear and play along with:
 \`\`\`groove
-{"name": "Short name", "change": "What changed from their pattern, by count.", "why": "What it teaches.", "practice": "How to practise it.", "stepsPerBeat": 4, "bars": 1, "practiceBpm": 80, "tracks": {"hihat": "x.x.x.x.x.x.x.x.", "snare_rim": "....x.......x...", "kick": "x.......x.x....."}}
+{"name": "Short name", "change": "What changed from their pattern, by count.", "why": "What it teaches.", "practice": "How to practise it.", "stepsPerBeat": 4, "bars": 1, "practiceBpm": 80, "inspiredBy": "R2", "tracks": {"hihat": "x.x.x.x.x.x.x.x.", "snare_rim": "....x.......x...", "kick": "x.......x.x....."}}
 \`\`\`
-Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (triplets, e.g. swing or jazz feel) or 4 (16ths); bars is 1 or 2; 4/4 time. Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces: x hit, X accent, g ghost, . rest; only "hihat" may also use o (open), O (accented open) or h (half-open). Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride. Build on their own core pattern: keep EVERY part they played (each track, including kick, rim notes and ghost notes) and change only what the request needs, unless they explicitly ask to drop or replace a part; if they do, list the dropped track names in "dropped" (e.g. "dropped": ["kick"]). Keep their sounds (rimshots stay on snare_rim). If you change the grid (e.g. to triplets for swing), move their notes onto the new grid (straight & becomes the triplet "let") rather than leaving them out. The change, why and practice text must describe exactly the notes in the block. Give at most 3 grooves per answer. Around the block, write a sentence or two about what to listen for; don't repeat the pattern in text, the app shows it.`;
+Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (triplets, e.g. swing or jazz feel) or 4 (16ths); bars is 1 or 2; 4/4 time. Each track string has exactly stepsPerBeat × 4 × bars characters, no spaces: x hit, X accent, g ghost, . rest; only "hihat" may also use o (open), O (accented open) or h (half-open). Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride. Build on their own core pattern: keep EVERY part they played (each track, including kick, rim notes and ghost notes) and change only what the request needs, unless they explicitly ask to drop or replace a part; if they do, list the dropped track names in "dropped" (e.g. "dropped": ["kick"]). Keep their sounds (rimshots stay on snare_rim). If you change the grid (e.g. to triplets for swing), move their notes onto the new grid (straight & becomes the triplet "let") rather than leaving them out. The change, why and practice text must describe exactly the notes in the block. "inspiredBy" is the reference it borrows from, or "" if none. Give at most 3 grooves per answer. Around the block, write a sentence or two about what to listen for; don't repeat the pattern in text, the app shows it.`;
 
   function system() {
     return [ROLE, 'THE TAKE YOU ARE DISCUSSING:\n\n' + summary.text + `\n\nCORE PATTERN AS GROOVE TRACKS (${summary.groove.stepsPerBeat} steps per beat, 1 bar): ${JSON.stringify(summary.groove.tracks)}`];
@@ -133,7 +135,8 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
       let j = 0;
       const parts = textOf(m).split(/```groove\s*[\s\S]*?```/);
       const html = parts.map((p, k) => fmt(p) + (k < parts.length - 1 ? grooveSlot(m, mi, j++) : '')).join('');
-      return `<div class="msg coach${m.grooves && m.grooves.length ? ' wide' : ''}">${html || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}</div>`;
+      const refs = (d.chat[mi - 1] || {}).refs;
+      return `<div class="msg coach${(m.grooves && m.grooves.length) || refs ? ' wide' : ''}">${html || '<p class="muted">(no answer)</p>'}${m.note ? `<p class="muted small">${esc(m.note)}</p>` : ''}${refsHTML(refs, mi)}</div>`;
     });
     if (streaming != null) {
       // Hide a groove block while it's still being written.
@@ -154,18 +157,24 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
   async function ask(question) {
     if (busy || !question.trim()) return;
     if (!AI.hasKey()) { els.settings.hidden = false; return; }
+    setBusy(true);
     const d = data();
     // Variations suggested since the last message ride along with this one, so the chat knows about them.
     const texts = [];
     if (d.pending) texts.push(d.pending);
+    // A request for a groove brings reference grooves from the library along with it.
+    let refs = [];
+    if (GROOVE_REQUEST.test(question) && window.DrumLibrary) {
+      refs = await window.DrumLibrary.find(summary.groove, question, take.bpm, 4);
+      if (refs.length) texts.push(refText(refs));
+    }
     texts.push(question.trim());
-    d.chat.push({ role: 'user', texts, shown: question.trim() });
+    d.chat.push({ role: 'user', texts, shown: question.trim(), refs: refs.length ? refs : undefined });
     d.pending = '';
     save(d); stopLoop(); renderChat('');
-    setBusy(true);
     try {
       const r = await AI.chat(system(), d.chat, live => renderChat(live));
-      const grooves = groovesIn(r.text);
+      const grooves = groovesIn(r.text, refs);
       const d2 = data(); d2.chat.push({ role: 'assistant', text: r.text, raw: r.raw, note: r.note || undefined, grooves: grooves.length ? grooves : undefined }); save(d2);
     } catch (err) {
       // Take the unanswered question back off so the conversation stays valid.
@@ -176,6 +185,8 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
     }
     setBusy(false); renderChat();
   }
+  const GROOVE_REQUEST = /variation|groove|pattern|beat|rhythm|style|feel|swing|shuffle|syncopat|jazz|funk|soul|hip.?hop|rock|latin|reggae|afro|gospel|country|blues|samba|bossa|ride|hi.?hat|kick|ghost|fill|create|make|write|give me|show me|suggest|inspired|like a|sound/i;
+  const refText = refs => `[REFERENCE GROOVES the app picked from the Groove MIDI Dataset for this request (inspiration, not a menu):\n${window.DrumLibrary.describe(refs)}]`;
   const errorText = err => (err instanceof AI.CoachError ? err.message : 'Something went wrong: ' + (err && err.message ? err.message : err));
   els.form.addEventListener('submit', e => {
     e.preventDefault();
@@ -198,9 +209,10 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
         type: 'array',
         items: {
           type: 'object', additionalProperties: false,
-          required: ['name', 'change', 'why', 'practice', 'stepsPerBeat', 'bars', 'practiceBpm', 'tracks', 'dropped'],
+          required: ['name', 'change', 'why', 'practice', 'stepsPerBeat', 'bars', 'practiceBpm', 'tracks', 'dropped', 'inspiredBy'],
           properties: {
             name: { type: 'string', description: 'Short name, 2-5 words.' },
+            inspiredBy: { type: 'string', description: 'The reference groove (R1, R2, ...) an idea came from, or "" if none.' },
             dropped: { type: 'array', items: { type: 'string' }, description: 'Tracks of the player\'s pattern deliberately left out. Usually empty.' },
             change: { type: 'string', description: 'Exactly what changed from the player\'s pattern, by count. One or two sentences.' },
             why: { type: 'string', description: 'What it teaches and how it builds on this take. One or two sentences.' },
@@ -254,11 +266,12 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
     const focus = els.focus.value.trim();
     const chatSoFar = d.chat.slice(-6).map(m => `${m.role === 'user' ? 'Player' : 'Coach'}: ${textOf(m)}`).join('\n');
     const core = summary.groove;
+    const refs = window.DrumLibrary ? await window.DrumLibrary.find(core, [focus, d.chat.filter(m => m.role === 'user').slice(-3).map(textOf).join(' ')].join(' '), take.bpm, 4) : [];
     const prompt = `Suggest 3 variations that build on the player's own core pattern from this take, so they can try them right away.
 
 Their core pattern as groove tracks (${core.stepsPerBeat} steps per beat, 1 bar of 4/4):
 ${JSON.stringify(core.tracks)}
-${focus ? `\nThe player wants to work on: ${focus}\n` : ''}${chatSoFar ? `\nRecent chat with the player:\n${chatSoFar}\n` : ''}
+${focus ? `\nThe player wants to work on: ${focus}\n` : ''}${refs.length ? `\nREFERENCE GROOVES from real drummers (Groove MIDI Dataset), close to the player's pattern and request. Borrow ideas where they fit and name the one you used in inspiredBy (or "" if none):\n${window.DrumLibrary.describe(refs)}\n` : ''}${chatSoFar ? `\nRecent chat with the player:\n${chatSoFar}\n` : ''}
 Rules:
 - Start from their pattern. Each variation changes only one or two things, so it still feels like what they played. Order them from easiest to hardest.
 - Lean towards their goal (syncopated hi-hats) unless they asked for something else: e.g. move a hi-hat onto an "e" or "a", open the hi-hat on an off-beat, accent the off-beats, add a ghost note or a syncopated kick.
@@ -273,7 +286,7 @@ Rules:
       const parsed = await AI.json(system(), prompt, SCHEMA);
       const made = [], bad = [];
       (parsed.variations || []).forEach((v, i) => {
-        const r = makeVariation(v, i, focus);
+        const r = makeVariation(v, i, focus, refs);
         if (r.error) bad.push(r.error); else made.push(r);
       });
       if (!made.length) throw new AI.CoachError('The suggestions didn\'t come back in a playable form. Try again.' + (bad.length ? ` (${bad[0]})` : ''));
@@ -291,8 +304,9 @@ Rules:
   els.buildBtn.addEventListener('click', build);
 
   // A suggested groove (from "Build on this" or from the chat) checked and made playable.
-  function makeVariation(v, i, focus) {
+  function makeVariation(v, i, focus, refs) {
     v = v || {};
+    const ref = v.inspiredBy && refs ? refs.find(r => r.ref === String(v.inspiredBy).trim().toUpperCase()) : null;
     const tracks = Object.fromEntries(Object.entries(v.tracks || {}).filter(([, s]) => typeof s === 'string' && /[^.\s-]/.test(s)).map(([t, s]) => [t, s.replace(/\s|\|/g, '')]));
     const g = G.normalise({
       id: `coach-${take.id}-${Date.now()}-${i}`, name: v.name || 'Variation', style: 'Built on your take', bpm: Number(v.practiceBpm) || take.bpm,
@@ -300,7 +314,7 @@ Rules:
     });
     const errs = Object.keys(tracks).length ? G.validate(g) : ['no tracks'];
     if (errs.length) return { error: `${g.name}: ${errs[0]}` };
-    const out = { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '' };
+    const out = { groove: g, change: v.change || '', why: v.why || '', practice: v.practice || '', focus: focus || '', ref: ref || undefined };
     restoreParts(out, Array.isArray(v.dropped) ? v.dropped : []);
     return out;
   }
@@ -316,13 +330,13 @@ Rules:
   }
   // Groove blocks in a chat answer.
   const GROOVE_BLOCK = /```groove\s*([\s\S]*?)```/g;
-  function groovesIn(text) {
+  function groovesIn(text, refs) {
     const out = [];
     let m, i = 0;
     while ((m = GROOVE_BLOCK.exec(text))) {
       let v = null;
       try { v = JSON.parse(m[1].trim()); } catch (e) { out.push({ error: 'a groove came back garbled' }); continue; }
-      out.push(makeVariation(v, i++, ''));
+      out.push(makeVariation(v, i++, '', refs));
     }
     GROOVE_BLOCK.lastIndex = 0;
     return out;
@@ -335,17 +349,20 @@ Rules:
         <div class="var-head"><h4>${esc(g.name)}</h4><span class="muted small">${g.stepsPerBeat === 4 ? '16ths' : g.stepsPerBeat === 3 ? 'triplets' : '8ths'}${g.bars > 1 ? ' · 2 bars' : ''} · start at ${g.bpm} BPM</span></div>
         ${v.change ? `<p><strong>Change:</strong> ${esc(v.change)}</p>` : ''}
         ${v.kept && v.kept.length ? `<p class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</p>` : ''}
-        <p class="muted">${esc(v.why)}</p>
+        ${v.why ? `<p class="muted">${esc(v.why)}</p>` : ''}
+        ${v.ref ? `<p class="small ref-line">Inspired by <strong>${esc(v.ref.ref)}</strong>: a real ${esc(v.ref.style)} groove (${esc(v.ref.feel)}, ${v.ref.bpm} BPM) from the Groove MIDI Dataset. See it under <em>Reference</em>.</p>` : ''}
         <div class="var-view">
-          <div class="seg"><button class="seg-btn active" data-view="after">Variation</button><button class="seg-btn" data-view="before">Yours</button></div>
+          <div class="seg"><button class="seg-btn active" data-view="after">${v.isRef ? 'Reference' : 'Variation'}</button><button class="seg-btn" data-view="before">Yours</button>${v.ref ? '<button class="seg-btn" data-view="ref">Reference</button>' : ''}</div>
           <span class="key small"><span class="cellkey added"></span>added <span class="cellkey changed"></span>changed <span class="cellkey removed"></span>removed</span>
         </div>
         <div class="ggrid var-grid" data-after>${S.gridHTML(g, { base: before })}</div>
+        ${v.ref ? `<div class="ggrid var-grid" data-refgrid hidden>${S.gridHTML(window.DrumLibrary.asGroove(v.ref))}</div>` : ''}
         <div class="ggrid var-grid" data-before hidden>${before ? (g.stepsPerBeat % summary.groove.stepsPerBeat ? `<p class="muted small">Yours, moved onto this ${g.stepsPerBeat === 3 ? 'triplet' : ''} grid so you can compare (a straight "&" becomes the "let"). ▶ Play yours plays it as you played it.</p>` : '') + S.gridHTML(before) : `<p class="muted small">Yours is in ${summary.groove.stepsPerBeat === 2 ? '8ths' : summary.groove.stepsPerBeat === 4 ? '16ths' : 'triplets'} and this is in ${g.stepsPerBeat === 3 ? 'triplets' : g.stepsPerBeat === 2 ? '8ths' : '16ths'}, so they can't be lined up step by step. Press ▶ Play yours to hear it.</p>${S.gridHTML(summary.groove)}`}</div>
         ${v.practice ? `<p class="small"><strong>Practise:</strong> ${esc(v.practice)}</p>` : ''}
         <div class="var-actions">
-          <button class="play-btn" data-act="play">▶ Play variation</button>
+          <button class="play-btn" data-act="play">▶ Play ${v.isRef ? 'reference' : 'variation'}</button>
           <button data-act="play-mine">▶ Play yours</button>
+          ${v.ref ? '<button data-act="play-ref">▶ Play reference</button>' : ''}
           <label class="small">Tempo <input type="number" class="var-bpm" min="30" max="260" value="${g.bpm}"> BPM</label>
           <label class="small"><input type="checkbox" class="var-click" checked> Click</label>
           <button class="primary" data-act="along">● Play along & record</button>
@@ -353,6 +370,16 @@ Rules:
           ${removable ? '<button class="small-btn" data-act="remove" title="Remove this suggestion">✕</button>' : ''}
         </div>
       </div>`;
+  }
+  // The real grooves handed to the coach, shown under its answer so you can hear them too.
+  function refCard(r) {
+    return { groove: window.DrumLibrary.asGroove(r), isRef: true,
+      why: `${r.ref}: played by ${r.drummer} in Google's Groove MIDI Dataset · labelled "${r.style}" · measured ${r.feel === 'swung' ? `swung (ratio ${r.swingRatio})` : 'straight'} · ${Math.round(r.similarity * 100)}% like your pattern` };
+  }
+  function refsHTML(refs, mi) {
+    if (!refs || !refs.length) return '';
+    return `<details class="refs"><summary class="small">Real grooves the coach looked at (${refs.length})</summary>
+      ${refs.map((r, j) => cardHTML(refCard(r), `ref:${mi}:${j}`, false)).join('')}</details>`;
   }
   function renderVariations() {
     els.vars.innerHTML = data().variations.map((v, i) => cardHTML(v, 'var:' + i, true)).join('');
@@ -363,19 +390,31 @@ Rules:
     if (!card) return;
     const d = data();
     const src = card.dataset.src.split(':');
-    const v = src[0] === 'var' ? d.variations[Number(src[1])] : ((d.chat[Number(src[1])] || {}).grooves || [])[Number(src[2])];
+    let v;
+    if (src[0] === 'var') v = d.variations[Number(src[1])];
+    else if (src[0] === 'ref') { const r = (((d.chat[Number(src[1]) - 1] || {}).refs) || [])[Number(src[2])]; v = r && refCard(r); }
+    else v = ((d.chat[Number(src[1])] || {}).grooves || [])[Number(src[2])];
     const seg = e.target.closest('[data-view]');
     if (seg) {
       card.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b === seg));
       card.querySelector('[data-after]').hidden = seg.dataset.view !== 'after';
       card.querySelector('[data-before]').hidden = seg.dataset.view !== 'before';
+      const rg = card.querySelector('[data-refgrid]');
+      if (rg) rg.hidden = seg.dataset.view !== 'ref';
       return;
     }
     const act = e.target.closest('[data-act]');
     if (!act || !v) return;
     const bpm = Math.max(30, Math.min(260, Number(card.querySelector('.var-bpm').value) || v.groove.bpm));
     const click = card.querySelector('.var-click').checked;
-    if (act.dataset.act === 'play' || act.dataset.act === 'play-mine') {
+    if (act.dataset.act === 'play-ref' && v.ref) {
+      const was = loop && loop.btn === act;
+      stopLoop();
+      if (was) return;
+      card.querySelector('[data-view=ref]').click();
+      const rg = window.DrumLibrary.asGroove(v.ref);
+      startLoop(rg, rg.bpm, click, act, card.querySelector('[data-refgrid]'));
+    } else if (act.dataset.act === 'play' || act.dataset.act === 'play-mine') {
       const was = loop && loop.btn === act;
       stopLoop();
       if (was) return;
