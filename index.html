@@ -16,6 +16,8 @@
       <button id="connect-btn" hidden>Connect</button>
     </div>
   </header>
+  <div id="file-warning" class="status" hidden style="color:#f0883e;font-weight:600">This page was opened as a file, so the drum sounds can't load. Close this tab and double-click <b>start.command</b> in the drum-coach-main folder; it opens the app at http://localhost:8765.</div>
+  <script>if (location.protocol === 'file:') document.getElementById('file-warning').hidden = false;</script>
   <div id="midi-status" class="status">Starting…</div>
 
   <nav class="tabs">
