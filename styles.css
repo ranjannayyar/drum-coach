@@ -241,3 +241,9 @@ tr.changed td { color: var(--accent); }
 /* Free-time take (app click off): note + "move bar 1" buttons */
 .free-line { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,0.08); }
 .free-line .small-btn { margin-left: 4px; }
+
+/* Troubleshooting: raw MIDI */
+.raw-midi { margin-top: 10px; }
+.raw-midi summary { cursor: pointer; color: var(--muted); font-size: 0.9em; }
+.raw-log { max-height: 220px; overflow: auto; font-size: 11px; background: rgba(127,127,127,0.08); padding: 6px 8px; border-radius: 6px; white-space: pre; }
+.hh-test { margin: 6px 0; }

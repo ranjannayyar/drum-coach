@@ -48,6 +48,12 @@
               <tbody></tbody>
             </table>
           </div>
+          <details id="raw-midi" class="raw-midi">
+            <summary>Troubleshooting: raw MIDI from the kit</summary>
+            <p class="muted small">Every message the kit sends, including ones the app ignores. <strong>Hi-hat test:</strong> press Reset, play exactly 16 hi-hat hits (make some very soft), then check the count. If it's below 16, the kit didn't send the missing hits over USB.</p>
+            <div class="small hh-test">Hi-hat hits received: <strong id="hh-test-count">0</strong> · softest velocity <strong id="hh-test-min">–</strong> · notes <span id="hh-test-notes">–</span> <button id="hh-test-reset" class="small-btn">Reset</button></div>
+            <pre id="raw-log" class="raw-log"></pre>
+          </details>
         </aside>
       </div>
       <div class="sound-check">

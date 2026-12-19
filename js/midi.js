@@ -4,6 +4,7 @@
   'use strict';
 
   const listeners = new Set();
+  const rawListeners = new Set(); // every message, including ones the app ignores (troubleshooting)
   let access = null;
   let selectedInputId = 'all';
 
@@ -16,6 +17,7 @@
     const time = e.timeStamp; // ms, same clock as performance.now()
     const input = e.currentTarget && e.currentTarget.name;
     if (selectedInputId !== 'all' && e.currentTarget && e.currentTarget.id !== selectedInputId) return;
+    if (rawListeners.size) rawListeners.forEach(fn => fn({ data: Array.from(e.data), time, input }));
 
     if (cmd === 0x90 && d2 > 0) {
       emit({ type: 'hit', note: d1, velocity: d2, channel, time, input });
@@ -52,6 +54,7 @@
     connect,
     listInputs,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    onRaw(fn) { rawListeners.add(fn); return () => rawListeners.delete(fn); },
     selectInput(id) { selectedInputId = id; },
     // Lets the keyboard test mode (and automated tests) inject events.
     inject(ev) { emit(Object.assign({ time: performance.now(), input: 'keyboard' }, ev)); },

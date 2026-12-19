@@ -117,6 +117,44 @@
     while (els.log.children.length > 200) els.log.lastChild.remove();
   }
 
+  // ---------- Troubleshooting: raw MIDI + hi-hat test ----------
+  const rawLog = document.getElementById('raw-log');
+  const rawDetails = document.getElementById('raw-midi');
+  const hhTest = { n: 0, min: null, notes: new Map() };
+  const rawLines = [];
+  function describeRaw(d) {
+    const [st, a = 0, b = 0] = d, cmd = st & 0xf0, ch = (st & 0x0f) + 1;
+    if (cmd === 0x90) return b > 0 ? `note on   ch${ch} note ${a} vel ${b}  ${KM.resolve(a) || 'not mapped'}` : `note on   ch${ch} note ${a} vel 0 (= note off, ignored)`;
+    if (cmd === 0x80) return `note off  ch${ch} note ${a} (ignored)`;
+    if (cmd === 0xb0) return `control   ch${ch} cc ${a} = ${b}${a === KM.get().hihat.cc ? ' (hi-hat pedal)' : ''}`;
+    if (cmd === 0xa0) return `aftertouch ch${ch} note ${a} = ${b}`;
+    if (cmd === 0xd0) return `ch pressure ch${ch} = ${a}`;
+    if (cmd === 0xc0) return `program   ch${ch} = ${a}`;
+    if (cmd === 0xe0) return `pitch bend ch${ch}`;
+    return `other ${d.map(x => x.toString(16).padStart(2, '0')).join(' ')}`;
+  }
+  function renderHhTest() {
+    document.getElementById('hh-test-count').textContent = hhTest.n;
+    document.getElementById('hh-test-min').textContent = hhTest.min == null ? '–' : hhTest.min;
+    document.getElementById('hh-test-notes').textContent = hhTest.notes.size ? Array.from(hhTest.notes).map(([n, c]) => `${n}×${c}`).join(', ') : '–';
+  }
+  window.DrumMidi.onRaw(m => {
+    const [st, a = 0, b = 0] = m.data;
+    if ((st & 0xf0) === 0x90 && b > 0) {
+      const z = KM.resolve(a);
+      if (z && z.startsWith('hh_') && z !== 'hh_pedal') {
+        hhTest.n++; hhTest.min = hhTest.min == null ? b : Math.min(hhTest.min, b);
+        hhTest.notes.set(a, (hhTest.notes.get(a) || 0) + 1); renderHhTest();
+      }
+    }
+    // Only keep the log while the panel is open.
+    if (!rawDetails.open) return;
+    rawLines.unshift(`${(m.time / 1000).toFixed(3)}s  ${describeRaw(m.data)}`);
+    if (rawLines.length > 150) rawLines.length = 150;
+    rawLog.textContent = rawLines.join('\n');
+  });
+  document.getElementById('hh-test-reset').addEventListener('click', () => { hhTest.n = 0; hhTest.min = null; hhTest.notes.clear(); rawLines.length = 0; rawLog.textContent = ''; renderHhTest(); });
+
   function renderUnmapped() {
     if (!unmapped.size) { els.unmapped.hidden = true; return; }
     els.unmapped.hidden = false;
