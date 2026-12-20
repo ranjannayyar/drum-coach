@@ -263,3 +263,8 @@ tr.changed td { color: var(--accent); }
 .xcard-head .grow { flex: 1; }
 .xcard .ggrid { padding: 6px 4px; border: 0; }
 .xcard button.playing { background: #238636; border-color: #2ea043; color: #fff; }
+
+/* Grooves tab: similar real grooves from the library */
+.groove-similar { margin-top: 18px; }
+.groove-similar h3 { margin: 0 0 4px; font-size: 15px; }
+.groove-similar .xcard { margin-top: 10px; }

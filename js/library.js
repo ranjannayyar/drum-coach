@@ -27,8 +27,9 @@
   ];
 
   // Onsets of a groove on a 12-ticks-per-beat grid, by group (kick / backbeat / time).
-  const GROUPS = { kick: ['kick'], back: ['snare', 'snare_rim'], time: ['hihat', 'ride', 'ride_bell'] };
-  const WEIGHT = { kick: 0.4, back: 0.35, time: 0.25 };
+  // The right hand keeping time can be on hi-hat, ride or crash.
+  const GROUPS = { kick: ['kick'], back: ['snare', 'snare_rim'], time: ['hihat', 'ride', 'ride_bell', 'crash1', 'crash2'] };
+  const WEIGHT = { kick: 0.4, back: 0.35, time: 0.25, open: 0.15 };
   function onsets(g) {
     const per = 12 / g.stepsPerBeat, out = {};
     Object.entries(GROUPS).forEach(([k, tracks]) => {
@@ -40,13 +41,17 @@
       });
       out[k] = [...set];
     });
+    // Open hi-hats, as a small extra: they give a groove much of its character.
+    const hh = (g.tracks.hihat || '').replace(/[\s|]/g, '');
+    out.open = [];
+    for (let i = 0; i < Math.min(hh.length, g.stepsPerBeat * (g.beatsPerBar || 4)); i++) if (/[oOh]/.test(hh[i])) out.open.push(Math.round(i * 12 / g.stepsPerBeat));
     return out;
   }
   // How alike two grooves are, 0..1. A straight "&" (tick 6) and a swung "let" (tick 8) count as the same note.
   function similarity(a, b) {
     let total = 0, wsum = 0;
-    Object.keys(GROUPS).forEach(k => {
-      const x = a[k], y = b[k];
+    Object.keys(WEIGHT).forEach(k => {
+      const x = a[k] || [], y = b[k] || [];
       if (!x.length && !y.length) return;
       const used = new Set();
       let m = 0;
@@ -100,7 +105,9 @@
       const sim = similarity(mine, onsets(Object.assign({ beatsPerBar: 4 }, g)));
       const req = requestScore(g, w);
       const tempo = 1 - Math.min(1, Math.abs(g.bpm - bpm) / 60);
-      const score = req == null ? 0.85 * sim + 0.15 * tempo : 0.45 * sim + 0.45 * req + 0.1 * tempo;
+      // With no request, prefer the same feel: a straight groove for a 16ths/8ths pattern, swung for triplets.
+      const feel = (g.feel === 'swung') === (yours.stepsPerBeat === 3) ? 1 : 0;
+      const score = req == null ? 0.8 * sim + 0.1 * tempo + 0.1 * feel : 0.45 * sim + 0.45 * req + 0.1 * tempo;
       return { g, sim, req, score };
     }).sort((a, b) => b.score - a.score);
     // One groove per recording, so the references aren't four takes of the same thing.

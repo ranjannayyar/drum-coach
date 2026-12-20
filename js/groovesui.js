@@ -9,6 +9,7 @@
     list: $('#groove-list'), title: $('#groove-title'), meta: $('#groove-meta'), focus: $('#groove-focus'),
     grid: $('#groove-grid'), play: $('#groove-play'), bpm: $('#groove-bpm'), click: $('#groove-click'),
     parts: $('#groove-parts'), loops: $('#groove-loops'), record: $('#groove-record'),
+    similar: $('#groove-similar-list'),
     importInput: $('#groove-import'), exportBtn: $('#groove-export'), deleteBtn: $('#groove-delete'), msg: $('#groove-msg'),
   };
   const TRACK_ORDER = ['crash1', 'crash2', 'ride', 'ride_bell', 'hihat', 'hh_pedal', 'tom1', 'tom2', 'tom3', 'tom4', 'snare', 'snare_rim', 'kick'];
@@ -34,8 +35,65 @@
     stop();
     sel = g; mute = new Set();
     els.bpm.value = g.bpm;
-    renderList(); renderGroove();
+    renderList(); renderGroove(); renderSimilar();
   }
+
+  // ---------- similar real grooves (library) ----------
+  let similar = [], simToken = 0, refPlay = null;
+  async function renderSimilar() {
+    const g = sel, token = ++simToken;
+    stopRef();
+    similar = [];
+    if (!window.DrumLibrary || !g) { els.similar.innerHTML = ''; return; }
+    if (g.id && String(g.id).startsWith('gmd')) { els.similar.innerHTML = '<p class="muted small">This one is from the library itself.</p>'; return; }
+    els.similar.innerHTML = '<p class="muted small">Looking…</p>';
+    let refs = [];
+    try { refs = await window.DrumLibrary.find(g, '', g.bpm, 2); } catch (e) { refs = []; }
+    if (token !== simToken) return;
+    if (!refs.length) { els.similar.innerHTML = '<p class="muted small">The groove library didn\'t load. Open the app through start.command.</p>'; return; }
+    similar = refs.map(r => window.DrumLibrary.asGroove(Object.assign({}, r, { ref: '' })));
+    els.similar.innerHTML = refs.map((r, i) => {
+      const rg = similar[i];
+      const why = r.feel === 'swung' ? 'swung' : 'straight';
+      return `<div class="xcard" data-i="${i}">
+        <div class="xcard-head"><h3>${esc(r.style[0].toUpperCase() + r.style.slice(1))} groove</h3>
+          <span class="muted small grow">${Math.round(r.similarity * 100)}% like yours · ${why} · played at ${r.bpm} BPM by ${esc(r.drummer.replace('drummer', 'drummer '))}</span>
+          <button class="small-btn" data-act="play">▶ Play</button>
+          <button class="small-btn" data-act="open">Open</button>
+          <button class="small-btn" data-act="save">Save to my grooves</button></div>
+        <div class="ggrid">${window.DrumSummary ? window.DrumSummary.gridHTML(rg) : ''}</div></div>`;
+    }).join('') + '<p class="muted small">Grooves from the Groove MIDI Dataset by Google, CC BY 4.0.</p>';
+  }
+  function stopRef() {
+    if (!refPlay) return;
+    clearTimeout(refPlay.timer); refPlay.bus.disconnect();
+    refPlay.btn.textContent = '▶ Play'; refPlay.btn.classList.remove('playing');
+    refPlay = null;
+  }
+  async function playRef(btn, rg) {
+    stop(); stopRef();
+    await A.ready();
+    const ctx = await A.resume();
+    const bpm = Math.max(30, Math.min(260, Number(els.bpm.value) || rg.bpm));
+    const loops = 4, bus = A.bus('kit'), t0 = ctx.currentTime + 0.15;
+    G.events(rg, { bpm, loops }).forEach(e => A.play(e.zone, e.velocity, t0 + e.t / 1000, e.openness || 0, bus));
+    refPlay = { bus, btn, timer: setTimeout(stopRef, (60000 / bpm) * rg.beatsPerBar * rg.bars * loops + 600) };
+    btn.textContent = '■ Stop'; btn.classList.add('playing');
+  }
+  els.similar.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const rg = similar[Number(btn.closest('.xcard').dataset.i)];
+    if (!rg) return;
+    if (btn.dataset.act === 'play') { if (refPlay && refPlay.btn === btn) stopRef(); else playRef(btn, rg); }
+    else if (btn.dataset.act === 'open') { const bpm = els.bpm.value; select(rg); els.bpm.value = bpm; }
+    else if (btn.dataset.act === 'save') {
+      const saved = G.normalise(G.addUserGroove(Object.assign({}, rg, { id: 'lib-' + rg.id })));
+      grooves = G.all(); renderList();
+      btn.textContent = 'Saved'; btn.disabled = true;
+      els.msg.textContent = `Added "${saved.name}" to your grooves.`;
+    }
+  });
 
   function renderGroove() {
     const g = sel;
@@ -65,6 +123,7 @@
 
   // ---------- looped playback ----------
   async function start() {
+    stopRef();
     const ctx = await A.resume();
     const bpm = Math.max(30, Math.min(260, Number(els.bpm.value) || sel.bpm));
     const loopSec = (60 / bpm) * sel.beatsPerBar * sel.bars;
@@ -150,6 +209,6 @@
 
   renderList(); select(sel);
   // Pick up grooves saved elsewhere (coach, Find grooves) when the tab is opened.
-  function refresh() { if (play) return; grooves = G.all(); if (sel) sel = grooves.find(g => g.id === sel.id) || grooves[0]; renderList(); }
-  window.DrumGroovesUI = { stop, refresh };
+  function refresh() { if (play) return; grooves = G.all(); if (sel) sel = grooves.find(g => g.id === sel.id) || grooves[0]; renderList(); if (!similar.length) renderSimilar(); }
+  window.DrumGroovesUI = { stop: () => { stop(); stopRef(); }, refresh };
 })();
