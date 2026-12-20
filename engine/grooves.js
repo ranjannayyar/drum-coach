@@ -5,8 +5,9 @@
 // the bars that didn't fit any groove (fills, one-offs).
 //
 // How it works:
-//  1. Each full bar becomes a set of notes (drum + step). Snare rim counts as
-//     snare and ghost notes count half, so small differences don't split a groove.
+//  1. Each full bar becomes a set of notes (limb + step): right hand (hi-hat, ride,
+//     crash), left hand (snare, rim), bass drum, plus toms and hi-hat foot at low
+//     weight. Ghost notes count half, so small differences don't split a groove.
 //  2. If the playing clearly repeats every 2 bars, bars are taken in pairs.
 //  3. Bars are compared with a weighted overlap score. A one-step shift is
 //     allowed (with a small penalty) because the bar line can drift by a 16th.
@@ -26,19 +27,25 @@
   const SHIFT_PENALTY = 0.08; // cost of reading a bar one step early/late
   const LOOSE = 0.35;         // second pass: leftover bars this close still make a groove
   const ASSIGN = 0.3;         // max distance from a bar to its groove's essence (missing notes count less)
-  const WEIGHT = { kick: 2, snare: 2, hihat: 0.5, hihat_open: 0.8, ride: 0.5, ride_bell: 0.5, hh_pedal: 0.4 };
-  const SAME = { snare_rim: 'snare' };
+  // A groove is judged by what each limb plays, not by which drum or cymbal it hits:
+  // right hand (hi-hat, ride, crash), left hand (snare, rim) and bass drum.
+  // So switching hi-hat to ride, a crash on the 1 or an open hi-hat doesn't make a new groove.
+  const ROLE = {
+    hihat: 'rh', ride: 'rh', ride_bell: 'rh', crash1: 'rh', crash2: 'rh',
+    snare: 'lh', snare_rim: 'lh', kick: 'kick', hh_pedal: 'foot',
+    tom1: 'tom', tom2: 'tom', tom3: 'tom', tom4: 'tom',
+  };
+  const WEIGHT = { kick: 2, lh: 2, rh: 0.5, tom: 0.5, foot: 0.2 };
+  const role = t => ROLE[t] || t;
 
   function features(bars, n) {
     const f = new Map();
     bars.forEach((bar, k) => {
       Object.entries(bar.tracks).forEach(([track, str]) => {
-        const base = SAME[track] || track;
+        const t = role(track);
         for (let i = 0; i < str.length; i++) {
           const ch = str[i];
           if (ch === '.' || ch === '-') continue;
-          // An open hi-hat is a different sound from a closed one.
-          const t = base === 'hihat' && /[oOh]/.test(ch) ? 'hihat_open' : base;
           const w = (WEIGHT[t] || 0.5) * (ch === 'g' ? 0.5 : 1);
           const key = t + ':' + (i + k * n);
           f.set(key, Math.max(f.get(key) || 0, w));
@@ -127,7 +134,7 @@
         units[i].forEach((bar, k) => Object.entries(bar.tracks).forEach(([track, str]) => {
           for (let s = 0; s < str.length; s++) {
             if (str[s] === '.' || str[s] === '-') continue;
-            const key = track + ':' + ((((s + k * n - shift) % len) + len) % len);
+            const key = role(track) + ':' + ((((s + k * n - shift) % len) + len) % len);
             (votes[key] = votes[key] || []).push(str[s]);
           }
         }));
@@ -139,8 +146,7 @@
       Object.entries(votes).forEach(([key, chars]) => {
         if (chars.length < size / 2) return;
         const [track, s] = key.split(':');
-        const base = SAME[track] || track;
-        const tt = base === 'hihat' && /[oOh]/.test(chars[0]) ? 'hihat_open' : base;
+        const tt = role(track);
         const k2 = tt + ':' + s;
         f.set(k2, Math.max(f.get(k2) || 0, (WEIGHT[tt] || 0.5) * (chars.filter(c => c === 'g').length > chars.length / 2 ? 0.5 : 1)));
       });
@@ -248,23 +254,35 @@
           });
         });
       });
-      // Snare and rim on the same step: keep whichever was played more often.
-      Object.keys(votes).forEach(key => {
-        const [t, s] = key.split(':');
-        if (t === 'snare_rim' && votes['snare:' + s]) {
-          if (votes[key].length > votes['snare:' + s].length) delete votes['snare:' + s]; else delete votes[key];
-        }
-      });
+      // One limb, one step: count the votes for the limb (e.g. right hand on hi-hat in
+      // some bars, crash in others) and write down the drum it played most often there.
+      const together = {};
       Object.entries(votes).forEach(([key, chars]) => {
         const [t, s] = key.split(':');
-        const together = t === 'snare' || t === 'snare_rim'
-          ? chars.length + ((votes[(t === 'snare' ? 'snare_rim:' : 'snare:') + s] || []).length) : chars.length;
-        if (together < g.length / 2) return;
-        const counts = {};
-        chars.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
-        const ch = Object.entries(counts).sort((x, y) => y[1] - x[1])[0][0];
-        tracks[t] = tracks[t] || Array(len).fill('.');
-        tracks[t][+s] = ch;
+        const rk = role(t) + ':' + s;
+        together[rk] = together[rk] || { count: 0, best: null };
+        together[rk].count += chars.length;
+        if (!together[rk].best || chars.length > votes[together[rk].best].length) together[rk].best = key;
+      });
+      // A crash on the 1 is an accent, not the groove: unless the crash is what the
+      // right hand mostly plays, write those steps on the main right-hand cymbal.
+      const rhUse = {};
+      Object.entries(votes).forEach(([key, chars]) => { const t = key.split(':')[0]; if (role(t) === 'rh') rhUse[t] = (rhUse[t] || 0) + chars.length; });
+      const mainRh = Object.keys(rhUse).sort((a, b) => rhUse[b] - rhUse[a])[0];
+      const isCrash = t => /^crash/.test(t);
+      Object.entries(votes).forEach(([key, chars]) => {
+        const [t, s] = key.split(':');
+        const tg = together[role(t) + ':' + s];
+        if (tg.best !== key || tg.count < g.length / 2) return;
+        let tt = t, ch;
+        if (isCrash(t) && mainRh && !isCrash(mainRh)) { tt = mainRh; ch = 'x'; }
+        else {
+          const counts = {};
+          chars.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
+          ch = Object.entries(counts).sort((x, y) => y[1] - x[1])[0][0];
+        }
+        tracks[tt] = tracks[tt] || Array(len).fill('.');
+        tracks[tt][+s] = ch;
       });
       // The bar line can drift by a step over a long take. If the essence sits one
       // step off (hits mostly on "e"/"a" instead of on beats and "&"s), slide it back.

@@ -12,14 +12,18 @@ const G = {
   // One groove played with a cymbal hit and a kick moved from bar to bar.
   E: { h: 'x.x.x.x.x...x...', s: '...x..x..x..x...', k: 'x....x..x..x....' },
   F: { h: 'x.x.x.x...x.x.x.', s: '...x..x..x..x...', k: 'x....x.....x....' },
+  // Groove A with the right hand on the ride, and with a crash on the 1.
+  R: { h: 'x.x.x.x.x.x.x.x.', s: '....x.......x...', k: 'x.......x.x.....', on: 'ride' },
+  X: { h: 'x.x.x.x.x.x.x.x.', s: '....x.......x...', k: 'x.......x.x.....', crash: true },
 };
 function run(seq, drop = 0.05) {
   const hits = [], bpm = 100, st = 60000 / bpm / 4;
   seq.split('').forEach((L, b) => {
     const g = G[L];
-    [['h', 'hh_closed', 42], ['s', 'snare', 38], ['k', 'kick', 36]].forEach(([key, zone, note]) => g[key].split('').forEach((c, i) => {
+    [['h', g.on || 'hh_closed', g.on ? 51 : 42], ['s', 'snare', 38], ['k', 'kick', 36]].forEach(([key, zone, note]) => g[key].split('').forEach((c, i) => {
       if (c === '.' || rand() < drop) return;
-      hits.push({ t: (b * 16 + i) * st + (rand() - 0.5) * 20, note, zone: c === 'o' ? 'hh_open' : zone, velocity: c === 'g' ? 40 : 90, openness: c === 'o' ? 1 : 0 });
+      const z = g.crash && key === 'h' && i === 0 ? 'crash1' : c === 'o' ? 'hh_open' : zone;
+      hits.push({ t: (b * 16 + i) * st + (rand() - 0.5) * 20, note, zone: z, velocity: c === 'g' ? 40 : 90, openness: c === 'o' ? 1 : 0 });
     }));
     if (b % 8 === 7) [12, 13, 14, 15].forEach(i => hits.push({ t: (b * 16 + i) * st, note: 48, zone: 'tom1', velocity: 100 }));
   });
@@ -46,6 +50,12 @@ const efG = ef.grooves.find(g => g.bars.every(b => b[0] >= 9 && b[0] <= 12));
 const okEf = ef.grooves.length === 3 && efG && efG.barCount === 2;
 if (!okEf) fail++;
 console.log(`${okEf ? 'ok  ' : 'FAIL'} varied bars: ${ef.grooves.length} grooves  ${ef.strip.map(s => s.label || '.').join('')}`);
+// Same hands and feet on another cymbal, or with a crash on the 1, is the same groove.
+const rx = run('AAAAXAAARRRRXRRRBBBBBBBB');
+const rxA = rx.grooves.find(g => g.groove.tracks.kick === G.A.k);
+const okRx = rx.grooves.length === 2 && rxA && rxA.barCount >= 14;
+if (!okRx) fail++;
+console.log(`${okRx ? 'ok  ' : 'FAIL'} ride / crash: ${rx.grooves.length} grooves  ${rx.strip.map(s => s.label || '.').join('')}`);
 const two = run('ABABABABABABABABCCCCCCCC');
 const okTwo = two.unitBars === 2 && two.grooves.length === 2;
 if (!okTwo) fail++;
