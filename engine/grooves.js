@@ -12,9 +12,11 @@
 //     allowed (with a small penalty) because the bar line can drift by a 16th.
 //  4. Similar bars are merged (average linkage) until the closest groups differ
 //     by more than THRESHOLD.
-//  5. A group is a groove if it has at least max(2, 5% of the units) bars;
+//  5. Bars still left over are grouped again with a looser limit (LOOSE), so a
+//     groove played with small changes from bar to bar isn't lost.
+//  6. A group is a groove if it has at least max(2, 5% of the units) bars;
 //     smaller groups are listed as fills. So longer takes can show more grooves.
-//  6. A groove's "essence" keeps every note played in at least half of its bars,
+//  7. A groove's "essence" keeps every note played in at least half of its bars,
 //     aligned to its most typical bar (the medoid).
 (function (root) {
   'use strict';
@@ -22,6 +24,7 @@
 
   const THRESHOLD = 0.18;     // max average distance inside one groove
   const SHIFT_PENALTY = 0.08; // cost of reading a bar one step early/late
+  const LOOSE = 0.35;         // second pass: leftover bars this close still make a groove
   const ASSIGN = 0.3;         // max distance from a bar to its groove's essence (missing notes count less)
   const WEIGHT = { kick: 2, snare: 2, hihat: 0.5, hihat_open: 0.8, ride: 0.5, ride_bell: 0.5, hh_pedal: 0.4 };
   const SAME = { snare_rim: 'snare' };
@@ -191,6 +194,29 @@
     }
 
     const minBars = opts.minBars || Math.max(2, Math.ceil(0.05 * full.length));
+
+    // Second pass: bars left over after the tight grouping may still be one groove
+    // played with small changes from bar to bar (a cymbal hit moved, a kick added).
+    // Group the leftovers again with a looser limit; only groups big enough count.
+    {
+      const lone = groups.filter(g => g.length === 1 && units[g[0]].length === unitBars);
+      let lg = lone.map(g => g.slice());
+      while (lg.length > 1) {
+        let best = null;
+        for (let a = 0; a < lg.length; a++) for (let b = a + 1; b < lg.length; b++) {
+          const d = avg(lg[a], lg[b]);
+          if (!best || d < best.d) best = { a, b, d };
+        }
+        if (best.d > (opts.loose || LOOSE)) break;
+        lg[best.a] = lg[best.a].concat(lg[best.b]);
+        lg.splice(best.b, 1);
+      }
+      const found = lg.filter(g => g.length * unitBars >= minBars);
+      if (found.length) {
+        const used = new Set(found.flat());
+        groups = groups.filter(g => !(g.length === 1 && used.has(g[0]))).concat(found);
+      }
+    }
     const barsOf = g => g.reduce((s, i) => s + units[i].length, 0);
     groups.sort((g, h) => barsOf(h) - barsOf(g) || units[g[0]][0].bar - units[h[0]][0].bar);
 
