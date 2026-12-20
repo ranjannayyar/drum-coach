@@ -268,3 +268,10 @@ tr.changed td { color: var(--accent); }
 .groove-similar { margin-top: 18px; }
 .groove-similar h3 { margin: 0 0 4px; font-size: 15px; }
 .groove-similar .xcard { margin-top: 10px; }
+
+/* Find grooves: similar real grooves under each card */
+.xsim { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.xsim-head { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.xsim-item { margin: 8px 0 0 12px; padding-left: 10px; border-left: 3px solid var(--line); }
+.xsim-item .xcard-head { margin-bottom: 4px; }
+.xsim-item .ggrid { opacity: 0.92; }

@@ -69,8 +69,33 @@
           <button class="small-btn" data-act="save">Save to Grooves</button>
         </div>
         <div class="ggrid">${window.DrumSummary.gridHTML(g.groove)}</div>
+        <div class="xsim"><div class="xsim-head">Similar real grooves <span class="muted small">from Google's Groove MIDI Dataset, for ideas</span></div><div class="xsim-list muted small">Looking…</div></div>
       </div>`;
     }).join('');
+    findSimilar();
+  }
+
+  // The 2 closest real grooves from the library, for each groove found.
+  async function findSimilar() {
+    const cur = current;
+    cur.refs = [];
+    const lists = els.list.querySelectorAll('.xsim-list');
+    if (!window.DrumLibrary) { lists.forEach(l => { l.textContent = 'The groove library isn\'t available.'; }); return; }
+    for (let i = 0; i < cur.result.grooves.length; i++) {
+      const g = cur.result.grooves[i];
+      let refs = [];
+      try { refs = await window.DrumLibrary.find(g.groove, '', g.groove.bpm, 2); } catch (e) { refs = []; }
+      if (current !== cur) return;
+      cur.refs[i] = refs.map(r => window.DrumLibrary.asGroove(Object.assign({}, r, { ref: '' })));
+      lists[i].classList.toggle('muted', !refs.length);
+      lists[i].innerHTML = !refs.length ? 'The groove library didn\'t load. Open the app through start.command.'
+        : refs.map((r, k) => `<div class="xsim-item">
+            <div class="xcard-head"><b>${esc(r.style[0].toUpperCase() + r.style.slice(1))}</b>
+              <span class="muted small grow">${Math.round(r.similarity * 100)}% like yours · ${r.feel} · played at ${r.bpm} BPM by ${esc(r.drummer.replace('drummer', 'drummer '))}</span>
+              <button class="small-btn" data-act="refplay" data-r="${k}">▶ Play</button>
+              <button class="small-btn" data-act="refsave" data-r="${k}">Save to Grooves</button></div>
+            <div class="ggrid">${window.DrumSummary.gridHTML(cur.refs[i][k])}</div></div>`).join('');
+    }
   }
 
   function stop() {
@@ -117,7 +142,15 @@
     if (!btn || !current) return;
     const g = current.result.grooves[Number(btn.closest('.xcard').dataset.i)];
     if (play && play.btn === btn) { stop(); return; }
-    if (btn.dataset.act === 'essence') {
+    const ref = btn.dataset.r != null && current.refs && current.refs[Number(btn.closest('.xcard').dataset.i)]
+      ? current.refs[Number(btn.closest('.xcard').dataset.i)][Number(btn.dataset.r)] : null;
+    if (btn.dataset.act === 'refplay' && ref) {
+      const loops = 4, bpm = g.groove.bpm;
+      start(btn, G.events(ref, { bpm, loops }), (60000 / bpm) * ref.beatsPerBar * ref.bars * loops);
+    } else if (btn.dataset.act === 'refsave' && ref) {
+      G.addUserGroove(Object.assign({}, ref, { id: 'lib-' + ref.id }));
+      btn.textContent = 'Saved'; btn.disabled = true;
+    } else if (btn.dataset.act === 'essence') {
       const loops = 4;
       const def = g.groove;
       start(btn, G.events(def, { bpm: def.bpm, loops }), (60000 / def.bpm) * def.beatsPerBar * def.bars * loops);
