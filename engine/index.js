@@ -3,4 +3,5 @@
 require('./core.js');
 ['clean', 'pulse', 'feel', 'labels', 'pattern', 'timing', 'align'].forEach(s => require(`./stages/${s}.js`));
 require('./transcribe.js');
+require('./grooves.js');
 module.exports = globalThis.DrumEngine;

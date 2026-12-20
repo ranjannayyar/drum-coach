@@ -24,6 +24,7 @@
     <button data-tab="live">Live</button>
     <button data-tab="grooves">Grooves</button>
     <button data-tab="record">Record</button>
+    <button data-tab="extract">Find grooves</button>
     <button data-tab="calibrate">Calibrate</button>
   </nav>
 
@@ -198,6 +199,17 @@
       </div>
     </section>
 
+    <section id="panel-extract" class="panel" hidden>
+      <div class="extract-head">
+        <h2>Find the key grooves in a long take</h2>
+        <p class="muted small">Pick a take from the Record tab. Bars you played the same way are grouped into one groove. Each groove is shown as its essence: the notes you played in most of its bars.</p>
+        <label>Take <select id="extract-take"></select></label>
+        <span id="extract-status" class="muted small"></span>
+      </div>
+      <div id="extract-strip" class="extract-strip"></div>
+      <div id="extract-list" class="extract-list"></div>
+    </section>
+
     <section id="panel-calibrate" class="panel" hidden>
       <div id="calibration"></div>
       <div class="map-tools">
@@ -223,6 +235,7 @@
   <script src="engine/stages/timing.js"></script>
   <script src="engine/stages/align.js"></script>
   <script src="engine/transcribe.js"></script>
+  <script src="engine/grooves.js"></script>
   <script src="js/analysis.js"></script>
   <script src="js/report.js"></script>
   <script src="js/calibration.js"></script>
@@ -230,6 +243,7 @@
   <script src="js/grooves.js"></script>
   <script src="js/recorder.js"></script>
   <script src="js/groovesui.js"></script>
+  <script src="js/extract.js"></script>
   <script src="js/summary.js"></script>
   <script src="js/vendor/anthropic-sdk.js"></script>
   <script src="js/ai.js"></script>

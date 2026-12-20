@@ -149,5 +149,7 @@
   });
 
   renderList(); select(sel);
-  window.DrumGroovesUI = { stop };
+  // Pick up grooves saved elsewhere (coach, Find grooves) when the tab is opened.
+  function refresh() { if (play) return; grooves = G.all(); if (sel) sel = grooves.find(g => g.id === sel.id) || grooves[0]; renderList(); }
+  window.DrumGroovesUI = { stop, refresh };
 })();

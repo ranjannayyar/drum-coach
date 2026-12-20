@@ -248,3 +248,18 @@ tr.changed td { color: var(--accent); }
 .raw-midi summary { cursor: pointer; color: var(--muted); font-size: 0.9em; }
 .raw-log { max-height: 220px; overflow: auto; font-size: 11px; background: rgba(127,127,127,0.08); padding: 6px 8px; border-radius: 6px; white-space: pre; }
 .hh-test { margin: 6px 0; }
+
+/* Find grooves tab */
+.extract-head h2 { margin: 0 0 4px; font-size: 18px; }
+.extract-head label { display: inline-flex; gap: 8px; align-items: center; margin: 8px 12px 8px 0; }
+.extract-strip { display: flex; flex-wrap: wrap; gap: 3px; margin: 10px 0 16px; }
+.extract-strip .sb { min-width: 26px; height: 26px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; background: #1f252c; color: var(--muted); }
+.extract-strip .sb.g { color: #0d1117; font-weight: 700; }
+.extract-list { display: grid; gap: 16px; }
+.xcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.xcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.xcard-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.xcard-head .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.xcard-head .grow { flex: 1; }
+.xcard .ggrid { padding: 6px 4px; border: 0; }
+.xcard button.playing { background: #238636; border-color: #2ea043; color: #fff; }

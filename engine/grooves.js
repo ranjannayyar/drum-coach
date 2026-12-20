@@ -1,0 +1,290 @@
+// Groove finder: split a long transcribed take into its key grooves.
+//
+// Input: a transcription from E.transcribe(). Output: the grooves you played
+// most (each as a groove in the app's notation, with the bars it covers), plus
+// the bars that didn't fit any groove (fills, one-offs).
+//
+// How it works:
+//  1. Each full bar becomes a set of notes (drum + step). Snare rim counts as
+//     snare and ghost notes count half, so small differences don't split a groove.
+//  2. If the playing clearly repeats every 2 bars, bars are taken in pairs.
+//  3. Bars are compared with a weighted overlap score. A one-step shift is
+//     allowed (with a small penalty) because the bar line can drift by a 16th.
+//  4. Similar bars are merged (average linkage) until the closest groups differ
+//     by more than THRESHOLD.
+//  5. A group is a groove if it has at least max(2, 5% of the units) bars;
+//     smaller groups are listed as fills. So longer takes can show more grooves.
+//  6. A groove's "essence" keeps every note played in at least half of its bars,
+//     aligned to its most typical bar (the medoid).
+(function (root) {
+  'use strict';
+  const E = root.DrumEngine;
+
+  const THRESHOLD = 0.18;     // max average distance inside one groove
+  const SHIFT_PENALTY = 0.08; // cost of reading a bar one step early/late
+  const ASSIGN = 0.3;         // max distance from a bar to its groove's essence (missing notes count less)
+  const WEIGHT = { kick: 2, snare: 2, hihat: 0.5, hihat_open: 0.8, ride: 0.5, ride_bell: 0.5, hh_pedal: 0.4 };
+  const SAME = { snare_rim: 'snare' };
+
+  function features(bars, n) {
+    const f = new Map();
+    bars.forEach((bar, k) => {
+      Object.entries(bar.tracks).forEach(([track, str]) => {
+        const base = SAME[track] || track;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          if (ch === '.' || ch === '-') continue;
+          // An open hi-hat is a different sound from a closed one.
+          const t = base === 'hihat' && /[oOh]/.test(ch) ? 'hihat_open' : base;
+          const w = (WEIGHT[t] || 0.5) * (ch === 'g' ? 0.5 : 1);
+          const key = t + ':' + (i + k * n);
+          f.set(key, Math.max(f.get(key) || 0, w));
+        }
+      });
+    });
+    return f;
+  }
+
+  // Weighted Jaccard distance, best of shifting b by -1, 0 or +1 steps.
+  function dist(a, b, len) {
+    let best = { d: 1, shift: 0 };
+    for (const shift of [0, -1, 1]) {
+      let inter = 0, union = 0;
+      const seen = new Set();
+      a.forEach((wa, key) => {
+        const [t, s] = key.split(':');
+        const bk = t + ':' + (((+s - shift) % len) + len) % len;
+        const wb = b.get(bk) || 0;
+        inter += Math.min(wa, wb); union += Math.max(wa, wb); seen.add(bk);
+      });
+      b.forEach((wb, key) => { if (!seen.has(key)) union += wb; });
+      const d = (union ? 1 - inter / union : 0) + (shift ? SHIFT_PENALTY : 0);
+      if (d < best.d) best = { d, shift };
+    }
+    return best;
+  }
+
+  E.extractGrooves = function extractGrooves(tr, opts = {}) {
+    const threshold = opts.threshold || THRESHOLD;
+    const spb = tr.feel.stepsPerBeat, n = tr.feel.stepsPerBar;
+    const beatsPerBar = tr.tempo.beatsPerBar, bpm = tr.tempo.bpm;
+    const full = tr.bars.filter(b => b.kind === 'full');
+    if (!full.length) return { unitBars: 1, grooves: [], fills: [], units: [], minBars: 2, stepsPerBeat: spb };
+
+    // Do the bars repeat every 2 bars? Compare each bar with the next one and the one after.
+    let unitBars = 1;
+    if (full.length >= 8 && !opts.unitBars) {
+      const f1 = full.map(b => features([b], n));
+      let d1 = 0, d2 = 0, c1 = 0, c2 = 0;
+      for (let i = 0; i + 1 < full.length; i++) if (full[i + 1].bar === full[i].bar + 1) { d1 += dist(f1[i], f1[i + 1], n).d; c1++; }
+      for (let i = 0; i + 2 < full.length; i++) if (full[i + 2].bar === full[i].bar + 2) { d2 += dist(f1[i], f1[i + 2], n).d; c2++; }
+      if (c1 && c2 && d2 / c2 < 0.3 && d2 / c2 < 0.6 * (d1 / c1)) unitBars = 2;
+    } else if (opts.unitBars) unitBars = opts.unitBars;
+
+    // Units: single bars, or consecutive pairs of full bars.
+    const units = [];
+    if (unitBars === 1) full.forEach(b => units.push([b]));
+    else {
+      for (let i = 0; i < full.length; i++) {
+        if (i + 1 < full.length && full[i + 1].bar === full[i].bar + 1) { units.push([full[i], full[i + 1]]); i++; }
+        else units.push([full[i]]); // a lone bar can't pair up; it will end up as a fill
+      }
+    }
+    const len = n * unitBars;
+    const feats = units.map(u => features(u, n));
+    const N = units.length;
+    const D = Array.from({ length: N }, () => new Float64Array(N));
+    const S = Array.from({ length: N }, () => new Int8Array(N));
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+      const r = units[i].length === units[j].length ? dist(feats[i], feats[j], len) : { d: 1, shift: 0 };
+      D[i][j] = D[j][i] = r.d; S[i][j] = r.shift; S[j][i] = -r.shift;
+    }
+
+    // Average-linkage clustering.
+    let groups = units.map((_, i) => [i]);
+    const avg = (g, h) => { let s = 0; g.forEach(a => h.forEach(b => { s += D[a][b]; })); return s / (g.length * h.length); };
+    while (groups.length > 1) {
+      let best = null;
+      for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
+        const d = avg(groups[a], groups[b]);
+        if (!best || d < best.d) best = { a, b, d };
+      }
+      if (best.d > threshold) break;
+      groups[best.a] = groups[best.a].concat(groups[best.b]);
+      groups.splice(best.b, 1);
+    }
+
+    // Refine against each group's essence: a bar that just dropped a note still
+    // belongs to its groove, but a bar with notes the groove doesn't have is new.
+    // Missing notes cost 0.4, extra notes cost 1 (as a share of the essence's weight).
+    const voteEssence = (g, ref) => {
+      const votes = {};
+      g.forEach(i => {
+        const shift = i === ref ? 0 : S[ref][i];
+        units[i].forEach((bar, k) => Object.entries(bar.tracks).forEach(([track, str]) => {
+          for (let s = 0; s < str.length; s++) {
+            if (str[s] === '.' || str[s] === '-') continue;
+            const key = track + ':' + ((((s + k * n - shift) % len) + len) % len);
+            (votes[key] = votes[key] || []).push(str[s]);
+          }
+        }));
+      });
+      return votes;
+    };
+    const essenceFeat = (votes, size) => {
+      const f = new Map();
+      Object.entries(votes).forEach(([key, chars]) => {
+        if (chars.length < size / 2) return;
+        const [track, s] = key.split(':');
+        const base = SAME[track] || track;
+        const tt = base === 'hihat' && /[oOh]/.test(chars[0]) ? 'hihat_open' : base;
+        const k2 = tt + ':' + s;
+        f.set(k2, Math.max(f.get(k2) || 0, (WEIGHT[tt] || 0.5) * (chars.filter(c => c === 'g').length > chars.length / 2 ? 0.5 : 1)));
+      });
+      return f;
+    };
+    const asym = (u, e) => {
+      let best = 1e9;
+      let total = 0; e.forEach(w => { total += w; });
+      if (!total) return 1;
+      for (const shift of [0, -1, 1]) {
+        let miss = 0, extra = 0;
+        const seen = new Set();
+        e.forEach((we, key) => {
+          const [tt, s] = key.split(':');
+          const uk = tt + ':' + ((((+s + shift) % len) + len) % len);
+          const wu = u.get(uk) || 0; seen.add(uk);
+          if (wu < we) miss += we - wu; else extra += wu - we;
+        });
+        u.forEach((wu, key) => { if (!seen.has(key)) extra += wu; });
+        best = Math.min(best, (0.4 * miss + extra) / total + (shift ? SHIFT_PENALTY : 0));
+      }
+      return best;
+    };
+    const medoidOf = g => {
+      let m = g[0], bs = Infinity;
+      g.forEach(i => { const s = g.reduce((acc, j) => acc + D[i][j], 0); if (s < bs) { bs = s; m = i; } });
+      return m;
+    };
+    for (let iter = 0; iter < 3; iter++) {
+      const seeds = groups.filter(g => g.length >= 2).sort((g, h) => h.length - g.length);
+      if (!seeds.length) break;
+      let ess = seeds.map(g => essenceFeat(voteEssence(g, medoidOf(g)), g.length));
+      const sizes = seeds.map(g => g.length);
+      // Two essences that are nearly the same are one groove.
+      for (let a = 0; a < ess.length; a++) for (let b = ess.length - 1; b > a; b--) {
+        // (or a much smaller one is just the bigger groove with a few notes left out)
+        if (dist(ess[a], ess[b], len).d < 0.12 || (sizes[b] <= sizes[a] / 3 && asym(ess[b], ess[a]) < 0.15)) { ess.splice(b, 1); sizes.splice(b, 1); }
+      }
+      const assigned = ess.map(() => []);
+      const loose = [];
+      units.forEach((u, i) => {
+        if (u.length !== unitBars) { loose.push([i]); return; }
+        let bi = -1, bd = ASSIGN;
+        ess.forEach((e, k) => { const d = asym(feats[i], e); if (d < bd) { bd = d; bi = k; } });
+        if (bi >= 0) assigned[bi].push(i); else loose.push([i]);
+      });
+      const next = assigned.filter(g => g.length).concat(loose);
+      const same = next.length === groups.length && next.every(g => groups.some(h => h.length === g.length && h.every(x => g.includes(x))));
+      groups = next;
+      if (same) break;
+    }
+
+    const minBars = opts.minBars || Math.max(2, Math.ceil(0.05 * full.length));
+    const barsOf = g => g.reduce((s, i) => s + units[i].length, 0);
+    groups.sort((g, h) => barsOf(h) - barsOf(g) || units[g[0]][0].bar - units[h[0]][0].bar);
+
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const grooves = [], fills = [];
+    const unitLabel = new Array(N);
+    groups.forEach(g => {
+      const isGroove = barsOf(g) >= minBars && units[g[0]].length === unitBars;
+      if (!isGroove) {
+        g.forEach(i => { unitLabel[i] = null; fills.push({ bars: units[i].map(b => b.bar) }); });
+        return;
+      }
+      // Medoid: the unit closest to all the others.
+      const medoid = medoidOf(g);
+      // Essence: notes present in at least half the units, after aligning each to the medoid.
+      const tracks = {};
+      const votes = {};
+      g.forEach(i => {
+        const shift = i === medoid ? 0 : S[medoid][i];
+        units[i].forEach((bar, k) => {
+          Object.entries(bar.tracks).forEach(([track, str]) => {
+            for (let s = 0; s < str.length; s++) {
+              const ch = str[s];
+              if (ch === '.' || ch === '-') continue;
+              const pos = (((s + k * n - shift) % len) + len) % len;
+              const key = track + ':' + pos;
+              (votes[key] = votes[key] || []).push(ch);
+            }
+          });
+        });
+      });
+      // Snare and rim on the same step: keep whichever was played more often.
+      Object.keys(votes).forEach(key => {
+        const [t, s] = key.split(':');
+        if (t === 'snare_rim' && votes['snare:' + s]) {
+          if (votes[key].length > votes['snare:' + s].length) delete votes['snare:' + s]; else delete votes[key];
+        }
+      });
+      Object.entries(votes).forEach(([key, chars]) => {
+        const [t, s] = key.split(':');
+        const together = t === 'snare' || t === 'snare_rim'
+          ? chars.length + ((votes[(t === 'snare' ? 'snare_rim:' : 'snare:') + s] || []).length) : chars.length;
+        if (together < g.length / 2) return;
+        const counts = {};
+        chars.forEach(c => { counts[c] = (counts[c] || 0) + 1; });
+        const ch = Object.entries(counts).sort((x, y) => y[1] - x[1])[0][0];
+        tracks[t] = tracks[t] || Array(len).fill('.');
+        tracks[t][+s] = ch;
+      });
+      // The bar line can drift by a step over a long take. If the essence sits one
+      // step off (hits mostly on "e"/"a" instead of on beats and "&"s), slide it back.
+      const rot = (str, r) => str.slice(r) + str.slice(0, r);
+      if (spb === 4 || spb === 2) {
+        const score = r => {
+          let s = 0;
+          Object.entries(tracks).forEach(([t, arr]) => {
+            const str = rot(arr.join(''), r);
+            for (let i = 0; i < str.length; i++) if (str[i] !== '.') {
+              if (i % spb === 0) s += 1; else if (spb === 4 && i % 2 === 0) s += 0.5;
+              if (t === 'kick' && i % n === 0) s += 2;
+              if ((t === 'snare' || t === 'snare_rim') && i % (2 * spb) === spb) s += 1.5;
+            }
+          });
+          return s;
+        };
+        const best = [0, 1, len - 1].reduce((b, r) => score(r) > score(b) + 0.5 ? r : b, 0);
+        if (best) Object.keys(tracks).forEach(t => { tracks[t] = rot(tracks[t].join(''), best).split(''); });
+      }
+      const letter = letters[grooves.length] || '?';
+      g.forEach(i => { unitLabel[i] = letter; });
+      const order = E.TRACK_ORDER.filter(t => tracks[t]);
+      grooves.push({
+        letter,
+        count: g.length,
+        barCount: barsOf(g),
+        bars: g.map(i => units[i].map(b => b.bar)).sort((x, y) => x[0] - y[0]),
+        typicalBars: units[medoid].map(b => b.bar),
+        tightness: g.length > 1 ? 1 - g.reduce((s, i) => s + D[medoid][i], 0) / (g.length - 1) : 1,
+        groove: {
+          id: 'found-' + letter, name: 'Groove ' + letter, style: 'From your take', bpm: Math.round(bpm),
+          beatsPerBar, stepsPerBeat: spb, bars: unitBars, level: 0,
+          tracks: Object.fromEntries(order.map(t => [t, tracks[t].join('')])),
+        },
+      });
+    });
+    fills.sort((a, b) => a.bars[0] - b.bars[0]);
+    return {
+      unitBars, stepsPerBeat: spb, minBars, threshold,
+      grooves, fills,
+      // Bar by bar: which groove each full bar belongs to (null = fill), for the section strip.
+      strip: tr.bars.map(b => {
+        const u = units.findIndex(unit => unit.includes(b));
+        return { bar: b.bar, kind: b.kind, label: u >= 0 ? unitLabel[u] : null };
+      }),
+    };
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

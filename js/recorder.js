@@ -386,6 +386,8 @@
     playAlong(gv) { if (mode === 'recording') return; document.querySelector('[data-tab=record]').click(); startRecording({ groove: gv }); },
     onShow() { timeline.redraw(); },
     moveDownbeat,
+    takes: () => takes,
+    latencyMs: () => settings.latencyMs,
     // For tests
     _state: () => ({ mode, takes, selected }),
   };

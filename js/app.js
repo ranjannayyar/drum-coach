@@ -212,7 +212,9 @@
     if (name !== 'calibrate' || !calibration.isActive()) calibration.reset();
     if (name === 'record' && window.DrumRecorder) window.DrumRecorder.onShow();
     if (name !== 'grooves' && window.DrumGroovesUI) window.DrumGroovesUI.stop();
+    if (name === 'grooves' && window.DrumGroovesUI) window.DrumGroovesUI.refresh();
     if (name !== 'record' && window.DrumCoach) window.DrumCoach.stop();
+    if (window.DrumExtract) { if (name === 'extract') window.DrumExtract.onShow(); else window.DrumExtract.stop(); }
   }
   els.tabs.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
   document.addEventListener('click', e => {
