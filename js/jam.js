@@ -537,6 +537,17 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     });
     return best;
   }
+  // Bar by bar, only for the groove being refined (a long jam is far too much to send whole).
+  function barDetail(g) {
+    const s = session;
+    return g.bars.flat().slice(0, 32).map(b => {
+      const bar = s.tr.bars.find(x => x.bar === b);
+      if (!bar) return '';
+      const res = s.tr.hits.filter(h => h.bar === b).map(h => h.res).filter(Number.isFinite);
+      const tracks = Object.fromEntries(Object.entries(bar.tracks).filter(([, str]) => /[^.\-]/.test(str)));
+      return `bar ${b} (±${Math.round(sd(res))} ms): ${JSON.stringify(tracks)}`;
+    }).filter(Boolean).join('\n');
+  }
   function loosest(g) {
     const s = session, by = {};
     s.tr.hits.filter(h => g.barSet.has(h.bar) && Number.isFinite(h.res)).forEach(h => { (by[h.piece] = by[h.piece] || []).push(h); });
@@ -565,7 +576,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     busy = true; b.textContent = '…'; scrollDown(b);
     s.chat.push({ role: 'user', texts: [text] });
     try {
-      const r = await window.DrumAI.chat([ROLE, 'THE JAM:\n' + jamText(), `The player is refining groove ${g.letter}. Tracks: ${JSON.stringify(g.groove.tracks)}. Their best bar of it: ${s.best ? `bar ${s.best.bar} (±${s.best.sd} ms)` : 'unknown'}. Keep answers under 120 words. The app has a "Loop it with feedback" button for practising it with the click.`],
+      const r = await window.DrumAI.chat([ROLE, 'THE JAM:\n' + jamText(), `The player is refining groove ${g.letter}. Tracks: ${JSON.stringify(g.groove.tracks)}. Their best bar of it: ${s.best ? `bar ${s.best.bar} (±${s.best.sd} ms)` : 'unknown'}.\nWHAT THEY PLAYED IN EACH BAR OF GROOVE ${g.letter} (same notation; timing spread per bar against their own pulse):\n${barDetail(g)} Keep answers under 120 words. The app has a "Loop it with feedback" button for practising it with the click.`],
         s.chat, live => { b.textContent = live; });
       b.textContent = r.text || b.textContent;
       s.chat.push({ role: 'assistant', text: r.text, raw: r.raw });
