@@ -387,6 +387,9 @@
     onShow() { timeline.redraw(); },
     moveDownbeat,
     takes: () => takes,
+    // Takes made elsewhere (the Jam tab) are kept with the rest, so they show up here and in Find grooves.
+    addTake(take) { takes.unshift(take); saveTakes(); if (mode !== 'recording') showTake(take); },
+    settings: () => settings,
     latencyMs: () => settings.latencyMs,
     // For tests
     _state: () => ({ mode, takes, selected }),

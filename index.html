@@ -21,6 +21,7 @@
   <div id="midi-status" class="status">Starting…</div>
 
   <nav class="tabs">
+    <button data-tab="jam">Jam</button>
     <button data-tab="live">Live</button>
     <button data-tab="grooves">Grooves</button>
     <button data-tab="record">Record</button>
@@ -204,6 +205,13 @@
       </div>
     </section>
 
+    <section id="panel-jam" class="panel" hidden>
+      <div class="jam-wrap">
+        <div class="jam-top"><h2>Jam session</h2><nav id="jam-trail" class="jam-trail" aria-label="Session steps"></nav></div>
+        <div id="jam-log" class="jam-log" aria-live="polite"></div>
+      </div>
+    </section>
+
     <section id="panel-extract" class="panel" hidden>
       <div class="extract-head">
         <h2>Find the key grooves in a long take</h2>
@@ -254,5 +262,6 @@
   <script src="js/ai.js"></script>
   <script src="js/library.js"></script>
   <script src="js/coach.js"></script>
+  <script src="js/jam.js"></script>
 </body>
 </html>
