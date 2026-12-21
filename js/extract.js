@@ -41,8 +41,17 @@
     if (!r) { current = null; els.status.textContent = 'No recognised hits in this take.'; return; }
     const tr = r.transcription;
     const result = EN.extractGrooves(tr);
-    current = { take, tr, result };
+    current = { take, tr, result, toTake: r.toTake || (ms => ms) };
     render();
+  }
+
+  // A note when some grooves aren't plain 1-bar grooves.
+  function odd(result) {
+    const two = result.grooves.filter(g => g.groove.bars === 2).length, cyc = result.grooves.filter(g => g.groove.bars === 1 && g.groove.beatsPerBar !== 4);
+    const bits = [];
+    if (two) bits.push(`${two === result.grooves.length ? 'your playing repeats every 2 bars, so ' + (two === 1 ? 'it is' : 'each is') : two + (two === 1 ? ' of them repeats' : ' of them repeat') + ' every 2 bars, so ' + (two === 1 ? 'it is' : 'they are')} 2 bars long`);
+    if (cyc.length) bits.push(`${cyc.map(g => g.letter).join(' and ')} ${cyc.length === 1 ? 'repeats' : 'repeat'} every ${cyc[0].groove.beatsPerBar} beats, across the bar lines`);
+    return bits.length ? ` (${bits.join('; ')})` : '';
   }
 
   function render() {
@@ -51,7 +60,7 @@
     const n = result.grooves.length;
     els.status.textContent = !n
       ? `${full} full bar${full === 1 ? '' : 's'}, but no groove was repeated enough to count (a groove needs at least ${result.minBars} bars). Try a longer take.`
-      : `${full} bars → ${n} key groove${n === 1 ? '' : 's'}${result.unitBars === 2 ? ' (your playing repeats every 2 bars, so each groove is 2 bars long)' : ''}. A groove counts if you played it for at least ${result.minBars} bars.`;
+      : `${full} bars → ${n} key groove${n === 1 ? '' : 's'}${odd(result)}. A groove counts if you played it for at least ${result.minBars} bars.`;
     const colour = {};
     result.grooves.forEach((g, i) => { colour[g.letter] = COLOURS[i % COLOURS.length]; });
     // Section strip: one box per bar, lettered by groove.
@@ -59,13 +68,13 @@
       ? `<span class="sb g" style="background:${colour[s.label]}" title="Bar ${s.bar}: groove ${s.label}">${s.label}</span>`
       : `<span class="sb" title="Bar ${s.bar}${s.kind === 'full' ? ': not one of the key grooves' : ''}">${s.kind === 'full' ? '·' : ''}</span>`).join('');
     els.list.innerHTML = result.grooves.map((g, i) => {
-      const barsText = g.bars.map(b => b.length > 1 ? `${b[0]}–${b[b.length - 1]}` : b[0]).join(', ');
+      const barsText = g.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
       return `<div class="xcard" data-i="${i}">
         <div class="xcard-head">
           <h3><span class="swatch" style="background:${colour[g.letter]}"></span>Groove ${g.letter}</h3>
-          <span class="muted small grow">${g.barCount} bar${g.barCount === 1 ? '' : 's'} (bar${g.bars.length > 1 ? 's' : ''} ${esc(barsText)})</span>
+          <span class="muted small grow">${g.barCount} bar${g.barCount === 1 ? '' : 's'} (bar${g.ranges.length > 1 || g.ranges[0][0] !== g.ranges[0][1] ? 's' : ''} ${esc(barsText)})</span>
           <button class="small-btn" data-act="essence">▶ Play groove</button>
-          <button class="small-btn" data-act="yours" title="Your own most typical ${g.groove.bars > 1 ? 'pair of bars' : 'bar'} of this groove, with your real timing and dynamics">▶ Your bar ${g.typicalBars.join('–')}</button>
+          <button class="small-btn" data-act="yours" title="Your own most typical ${unitWord(g.groove)} of this groove (around bar ${g.typicalBars[0]}), with your real timing and dynamics">▶ Your ${unitWord(g.groove)}</button>
           <button class="small-btn" data-act="save">Save to Grooves</button>
         </div>
         <div class="ggrid">${window.DrumSummary.gridHTML(g.groove)}</div>
@@ -117,24 +126,23 @@
     btn.textContent = '■ Stop'; btn.classList.add('playing');
   }
 
-  // Your own most typical bar(s) of a groove, played twice, from the take's real hits.
+  // Your own most typical stretch of a groove (a bar, 2 bars or a 3-beat cycle),
+  // played twice, from the take's real hits.
   function yourEvents(g) {
-    const { take, tr } = current;
-    const stepMs = 60000 / take.bpm / tr.feel.stepsPerBeat;
-    const barMs = stepMs * tr.feel.stepsPerBar;
-    const bars = new Set(g.typicalBars);
-    const hits = tr.hits.filter(h => bars.has(h.bar) && h.zone);
-    if (!hits.length) return { events: [], durMs: 0 };
-    const first = g.typicalBars[0];
-    const starts = hits.map(h => h.gridT - h.stepInBar * stepMs - (h.bar - first) * barMs).sort((a, b) => a - b);
-    const start = starts[Math.floor(starts.length / 2)];
-    const unitMs = barMs * g.typicalBars.length;
+    const { take, tr, toTake } = current;
+    const n = tr.feel.stepsPerBar, stepMs = 60000 / take.bpm / tr.feel.stepsPerBeat;
+    const ty = g.typical || { start: (g.typicalBars[0] - 1) * n, len: n * g.typicalBars.length };
+    const step = h => (h.bar - 1) * n + h.stepInBar;
+    const hs = tr.hits.filter(h => h.zone && take.hits[h.i] && step(h) >= ty.start && step(h) < ty.start + ty.len);
+    if (!hs.length) return { events: [], durMs: 0 };
+    const t0 = toTake(ty.start * stepMs), unit = toTake((ty.start + ty.len) * stepMs) - t0;
     const events = [];
     for (let loop = 0; loop < 2; loop++) {
-      hits.forEach(h => events.push({ zone: h.zone, velocity: h.velocity, openness: h.openness || 0, t: Math.max(0, h.t - start) + loop * unitMs }));
+      hs.forEach(h => { const hit = take.hits[h.i]; events.push({ zone: hit.zone, velocity: hit.velocity, openness: hit.openness || 0, t: Math.max(0, hit.t - t0) + loop * unit }); });
     }
-    return { events, durMs: unitMs * 2 };
+    return { events, durMs: unit * 2 };
   }
+  const unitWord = d => (d.bars > 1 ? `${d.bars} bars` : d.beatsPerBar !== 4 ? `${d.beatsPerBar}-beat cycle` : 'bar');
 
   els.take.addEventListener('change', analyse);
   els.list.addEventListener('click', e => {

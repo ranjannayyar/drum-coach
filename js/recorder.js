@@ -288,6 +288,16 @@
   // "Move the 1": if bar 1 was put on the wrong beat, shift it by whole beats.
   function moveDownbeat(take, beats) {
     if (!take || !take.free || mode === 'recording') return;
+    // A jam take is read against a beat map that follows the playing: move the 1 by
+    // dropping or adding beats at its start.
+    const map = take.beats || take._beats;
+    if (map && map.length > 8) {
+      const k = Math.round(beats);
+      if (k > 0) map.splice(0, k);
+      else for (let j = 0; j < -k; j++) map.unshift(map[0] - (map[1] - map[0]));
+      saveTakes(); showTake(take);
+      return;
+    }
     let ms = beats * 60000 / take.bpm;
     // Keep the first note within the first bar (or a short pickup before it).
     const first = Math.min(...take.hits.map(h => h.t)) - ms, bar = barMs(take.bpm);

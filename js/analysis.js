@@ -10,6 +10,13 @@
   // The measuring is done by the transcription engine (engine/). This file
   // turns its output into the timing report's view and adds the plain-English
   // summary and the play-along comparison.
+  function beatMap(take) {
+    if (take.beats && take.beats.length > 8) return take.beats;
+    if (!take.jam || !EN.trackBeats) return null;
+    if (!take._beats) { const bt = EN.trackBeats(take.hits, { bpm: take.bpm }); take._beats = bt ? bt.beats : null; }
+    return take._beats;
+  }
+
   function analyze(take, opts = {}) {
     // A free-time take (app click off) is measured against the pulse fitted to the
     // playing, so the laptop's latency doesn't apply.
@@ -17,8 +24,17 @@
     // A play-along take is read on its groove's grid unless a grid is chosen.
     let grid = opts.grid && opts.grid !== 'auto' ? opts.grid : null;
     if (!grid && take.groove) grid = EN.GRID_BY_STEPS[take.groove.def.stepsPerBeat] || null;
-    const tr = EN.transcribe({ hits: take.hits, tempo: { bpm: take.bpm, beatsPerBar: take.beatsPerBar }, bars: take.bars, latencyMs, grid: grid || 'auto' });
+    // A jam (free playing, tempo changing as it goes) is read against a beat that
+    // follows the playing: hits are moved into steady "beat time" first. take.beats
+    // holds the beat times (older jam takes get them worked out here).
+    const beats = beatMap(take);
+    const input = beats ? EN.warpHits(take.hits, beats, take.bpm) : take.hits;
+    const barMs = (60000 / take.bpm) * take.beatsPerBar;
+    const bars = beats ? Math.max(1, Math.ceil(Math.max(...input.map(h => h.t)) / barMs) + 1) : take.bars;
+    const tr = EN.transcribe({ hits: input, tempo: { bpm: take.bpm, beatsPerBar: take.beatsPerBar }, bars, latencyMs, grid: grid || 'auto' });
     if (!tr.hits.length) return null;
+    // Grid time (ms from bar 1, as in tr) -> time in the take, for playback.
+    const toTake = beats ? ms => EN.unwarpMs(ms, beats, take.bpm) : ms => ms;
 
     const gridKey = tr.feel.grid;
     const hits = tr.hits.map(h => ({
@@ -37,7 +53,7 @@
       n: hits.length,
       meanOff: tr.timing.meanOff, sdOff: tr.timing.sdOff, medianAbs: tr.timing.medianAbs,
       onTime: tr.timing.onTime,
-      driftPerBar, bpmPlayed,
+      driftPerBar, bpmPlayed, beats, toTake,
       flagged: tr.timing.flagged.map(k => hits[k]),
       summary,
       transcription: tr,

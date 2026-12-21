@@ -121,15 +121,17 @@
   // ---------- 2. Review ----------
   // Tempo and bar 1 come from the playing (no click); then the grooves are found as on Find grooves.
   function process(hits, cc, quick) {
-    const a = EN.alignFree(hits, { bpm: 95, beatsPerBar: 4, minRatio: 0.65, maxRatio: 1.5 });
-    if (!a) return null;
-    const bpm = a.bpm, barMs = 240000 / bpm;
-    const shifted = hits.map(h => Object.assign({}, h, { t: h.t - a.shiftMs }));
-    const lastT = Math.max(...shifted.map(h => h.t));
+    // The beat is followed through the jam (tempo changes, pauses), not fitted once.
+    const bt = EN.trackBeats ? EN.trackBeats(hits, { bpm: 95 }) : null;
+    if (!bt) return null;
+    const bpm = Math.round(bt.bpm * 10) / 10, origin = bt.beats[0];
+    const shifted = hits.map(h => Object.assign({}, h, { t: Math.round((h.t - origin) * 10) / 10 }));
+    const beats = bt.beats.map(b => Math.round((b - origin) * 10) / 10);
+    const fits = bt.windows.map(w => w.fit).sort((x, y) => x - y);
     const take = {
       id: String(Date.now()), createdAt: new Date().toISOString(), bpm, beatsPerBar: 4, countInBeats: 0, latencyMs: 0,
-      bars: Math.max(1, Math.ceil((lastT + 1) / barMs)), hits: shifted, cc: cc.map(c => Object.assign({}, c, { t: c.t - a.shiftMs })),
-      free: { setBpm: 95, shiftMs: a.shiftMs, fit: Math.round(a.fit * 100) / 100 }, jam: true,
+      bars: Math.max(1, Math.ceil(beats.length / 4), Math.ceil((Math.max(...shifted.map(h => h.t)) + 1) / (240000 / bpm))), hits: shifted, cc: cc.map(c => Object.assign({}, c, { t: c.t - origin })), beats,
+      free: { setBpm: 95, shiftMs: origin, fit: Math.round((fits[fits.length >> 1] || 0) * 100) / 100, tracked: true }, jam: true,
     };
     const result = AN.analyze(take, { grid: 'auto', latencyMs: 0 });
     if (!result) return null;
@@ -140,25 +142,43 @@
   }
 
   // Local tempo of some bars: how fast the hits really moved through the grid.
-  function localBpm(tr, barSet, bpm) {
-    const hs = tr.hits.filter(h => barSet.has(h.bar));
+  // (Real times from the take: the transcription's own times are in steady beat time.)
+  function localBpm(tr, barSet, bpm, take, beats) {
+    // With a beat map (a jam): the median beat length over those bars.
+    if (beats && beats.length > 8) {
+      const ds = [];
+      barSet.forEach(b => { for (let k = (b - 1) * 4; k < b * 4 && k + 1 < beats.length; k++) if (k >= 0) ds.push(beats[k + 1] - beats[k]); });
+      ds.sort((x, y) => x - y);
+      if (ds.length >= 4) return 60000 / ds[ds.length >> 1];
+    }
+    const hs = tr.hits.filter(h => barSet.has(h.bar) && take.hits[h.i]);
     if (hs.length < 8) return bpm;
-    const mx = hs.reduce((s, h) => s + h.gridT, 0) / hs.length, my = hs.reduce((s, h) => s + h.t, 0) / hs.length;
+    const real = h => take.hits[h.i].t;
+    const mx = hs.reduce((s, h) => s + h.gridT, 0) / hs.length, my = hs.reduce((s, h) => s + real(h), 0) / hs.length;
     let num = 0, den = 0;
-    hs.forEach(h => { num += (h.gridT - mx) * (h.t - my); den += (h.gridT - mx) ** 2; });
+    hs.forEach(h => { num += (h.gridT - mx) * (real(h) - my); den += (h.gridT - mx) ** 2; });
     const slope = den ? num / den : 1;
     return slope > 0.5 && slope < 2 ? bpm / slope : bpm;
   }
   const sd = xs => { if (xs.length < 2) return 0; const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); };
   const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
+  // What one pass of a found groove is: a bar, 2 bars, or a 3-beat cycle.
+  function unitWord(g) {
+    const d = g.groove || g;
+    return d.bars > 1 ? `${d.bars} bars` : d.beatsPerBar !== 4 ? `${d.beatsPerBar}-beat cycle` : 'bar';
+  }
   // A few words for a groove: "16th hi-hats, ghost notes, open hi-hat".
   function describe(g) {
     const t = g.tracks, spb = g.stepsPerBeat, n = spb * 4;
     const rh = t.ride ? 'ride' : t.crash1 || t.crash2 ? (t.hihat ? 'hi-hat' : 'crash') : t.hihat ? 'hi-hat' : '';
-    const rhStr = (t.ride || t.hihat || t.crash1 || t.crash2 || '').slice(0, n);
-    const notes = (rhStr.match(/[^.\-]/g) || []).length;
+    const rhStr = (t.ride || t.hihat || t.crash1 || t.crash2 || '');
+    // Notes per 4 beats, whatever the length of the groove.
+    const notes = ((rhStr.match(/[^.\-]/g) || []).length * n) / Math.max(1, rhStr.length);
     const parts = [];
+    if (g.beatsPerBar === 3 && (g.bars || 1) === 1) parts.push(`a 3-beat cycle (${spb === 3 ? '9 triplet counts' : '6 counts of 8ths'}) over 4/4`);
+    else if (g.beatsPerBar && g.beatsPerBar !== 4) parts.push(`a ${g.beatsPerBar}-beat cycle`);
+    if ((g.bars || 1) === 2) parts.push('2-bar phrase');
     if (rh) parts.push(spb === 3 ? `triplet ${rh}` : notes >= 12 ? `16th ${rh}` : notes >= 7 ? `8th ${rh}` : notes >= 4 ? `quarter ${rh}` : `sparse ${rh}`);
     const back = t.snare_rim || t.snare || '';
     if (/g/.test(back)) parts.push('ghost notes');
@@ -183,7 +203,7 @@
     const grooves = found.grooves.map((g, i) => {
       const barSet = new Set(g.bars.flat());
       const res = tr.hits.filter(h => barSet.has(h.bar)).map(h => h.res).filter(Number.isFinite);
-      const bpm = localBpm(tr, barSet, take.bpm);
+      const bpm = localBpm(tr, barSet, take.bpm, take, result.beats);
       return Object.assign({}, g, { colour: COLOURS[i % COLOURS.length], barSet, bpm: Math.round(bpm), tight: Math.round(sd(res)),
         secs: g.barCount * barMs / 1000, words: describe(g.groove),
         def: Object.assign({}, g.groove, { id: `jam-${take.id}-${g.letter}`, name: `Jam groove ${g.letter}`, bpm: Math.round(bpm) }) });
@@ -197,11 +217,11 @@
     });
     const inGrooves = grooves.reduce((a, g) => a + g.secs, 0);
     const firstBars = new Set(full.slice(0, 4).map(b => b.bar)), lastBars = new Set(full.slice(-4).map(b => b.bar));
-    const bpmStart = Math.round(localBpm(tr, firstBars, take.bpm)), bpmEnd = Math.round(localBpm(tr, lastBars, take.bpm));
+    const bpmStart = Math.round(localBpm(tr, firstBars, take.bpm, take, result.beats)), bpmEnd = Math.round(localBpm(tr, lastBars, take.bpm, take, result.beats));
     const tightest = grooves.length ? grooves.reduce((a, b) => (b.tight < a.tight ? b : a)) : null;
     const most = grooves.length ? grooves.reduce((a, b) => (b.barCount > a.barCount ? b : a)) : null;
     const prev = lastRound();
-    session = { take, tr, found, result, grooves, durationSec, hits: hits.length, stepMs, barMs, bpmStart, bpmEnd, tightest, most,
+    session = { take, tr, found, result, grooves, durationSec, hits: hits.length, stepMs, barMs, bpmStart, bpmEnd, tightest, most, toTake: result.toTake || (ms => ms),
       fillLand: landings.length >= 2 ? Math.round(avg(landings)) : null, fillCount: landings.length, inGrooves, prev, sel: tightest || most, chat: [] };
 
     // Coach: headline.
@@ -263,7 +283,7 @@
     const s = session;
     return `A free jam (no click), ${mmss(s.durationSec)} long, ${s.hits} hits, tempo worked out from the playing: about ${s.bpmStart} BPM at the start and ${s.bpmEnd} at the end.
 Grooves found (bars played the same way, as their essence: notes played in at least half their bars; timing spread is against the player's own pulse):
-${s.grooves.map(g => `- Groove ${g.letter}: ${g.barCount} bars (${g.bars.map(b => b.join('–')).join(', ')}), about ${g.bpm} BPM, timing spread ±${g.tight} ms, ${g.words}. Tracks (${g.groove.stepsPerBeat} steps per beat, ${g.groove.bars} bar): ${JSON.stringify(g.groove.tracks)}`).join('\n') || '- none'}
+${s.grooves.map(g => `- Groove ${g.letter}: ${g.barCount} bars (${g.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}), about ${g.bpm} BPM, timing spread ±${g.tight} ms, ${g.words}. Tracks (${g.groove.beatsPerBar} beats, ${g.groove.stepsPerBeat} steps per beat, ${g.groove.bars} bar${g.groove.bars > 1 ? "s" : ""}): ${JSON.stringify(g.groove.tracks)}`).join('\n') || '- none'}
 ${s.fillLand != null ? `Landing on the 1 after fills: ${s.fillLand} ms on average (negative = early), ${s.fillCount} fills.` : ''}
 ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tightest} ms, tempo ${s.prev.bpmStart}→${s.prev.bpmEnd} BPM.` : ''}`;
   }
@@ -292,9 +312,9 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     s.sel = g;
     s.card.querySelectorAll('.jam-gbtn').forEach(b => { const on = b.dataset.g === letter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     s.card.querySelector('.jam-sel').innerHTML = `
-      <div class="jam-selhead"><b>Groove ${g.letter}</b> <span class="muted">· ${esc(g.words)} · ${g.bpm} BPM · bars ${esc(g.bars.map(b => b.join('–')).join(', '))}</span><span class="grow"></span>
+      <div class="jam-selhead"><b>Groove ${g.letter}</b> <span class="muted">· ${esc(g.words)} · ${g.bpm} BPM · bars ${esc(g.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', '))}</span><span class="grow"></span>
         <button class="small-btn" data-act="playgroove">▶ Play groove</button>
-        <button class="small-btn" data-act="playyours" title="Your own most typical bar, with your real timing and dynamics">▶ Your bar ${g.typicalBars.join('–')}</button>
+        <button class="small-btn" data-act="playyours" title="Your own most typical ${unitWord(g)}, with your real timing and dynamics">▶ Your ${unitWord(g)}</button>
         <button class="small-btn" data-act="savegroove">Save to Grooves</button></div>
       <div class="ggrid">${grid(g.def)}</div>`;
     if (s.choices && !s.branch) s.choices.innerHTML = choicesHTML();
@@ -334,7 +354,7 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   function playJamFrom(btn, bar) {
     const s = session;
     if (player && player.btn === btn) { stopPlay(); return; }
-    const from = (bar - 1) * s.barMs;
+    const from = s.toTake((bar - 1) * s.barMs);
     const evs = s.take.hits.filter(h => h.zone && h.t >= from - 20).map(h => ({ zone: h.zone, velocity: h.velocity, openness: h.openness, t: h.t - from + 20 }));
     const end = evs.length ? Math.max(...evs.map(e => e.t)) : 0;
     playEvents(btn, evs, end);
@@ -342,14 +362,22 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   function playYours(btn) {
     const s = session, g = s.sel;
     if (player && player.btn === btn) { stopPlay(); return; }
-    const bars = new Set(g.typicalBars), first = g.typicalBars[0];
-    const hs = s.tr.hits.filter(h => bars.has(h.bar) && h.zone);
-    if (!hs.length) return;
-    const starts = hs.map(h => h.gridT - h.stepInBar * s.stepMs - (h.bar - first) * s.barMs).sort((a, b) => a - b);
-    const start = starts[Math.floor(starts.length / 2)], unit = s.barMs * g.typicalBars.length;
-    const evs = [];
-    for (let k = 0; k < 2; k++) hs.forEach(h => evs.push({ zone: h.zone, velocity: h.velocity, openness: h.openness || 0, t: Math.max(0, h.t - start) + k * unit }));
-    playEvents(btn, evs, unit * 2);
+    const { events, durMs } = typicalEvents(s.take, s.tr, g, s.toTake);
+    if (events.length) playEvents(btn, events, durMs);
+  }
+  // Your own most typical stretch of a groove (a bar, 2 bars or a 3-beat cycle),
+  // twice, with your real timing and dynamics.
+  function typicalEvents(take, tr, g, toTake) {
+    const n = tr.feel.stepsPerBar, stepMs = 60000 / take.bpm / tr.feel.stepsPerBeat;
+    const ty = g.typical || { start: (g.typicalBars[0] - 1) * n, len: n * g.typicalBars.length };
+    const a = ty.start * stepMs, b = (ty.start + ty.len) * stepMs;
+    const step = h => (h.bar - 1) * n + h.stepInBar;
+    const hs = tr.hits.filter(h => h.zone && take.hits[h.i] && step(h) >= ty.start && step(h) < ty.start + ty.len);
+    if (!hs.length) return { events: [], durMs: 0 };
+    const t0 = toTake(a), unit = toTake(b) - t0;
+    const events = [];
+    for (let k = 0; k < 2; k++) hs.forEach(h => { const hit = take.hits[h.i]; events.push({ zone: hit.zone, velocity: hit.velocity, openness: hit.openness || 0, t: Math.max(0, hit.t - t0) + k * unit }); });
+    return { events, durMs: unit * 2 };
   }
 
   // ---------- practice loop with feedback (used by all three branches) ----------
@@ -364,7 +392,7 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     const beatSec = 60 / bpm, loopBeats = def.beatsPerBar * def.bars, countIn = 4;
     const startAudio = ctx.currentTime + 0.3, zeroAudio = startAudio + countIn * beatSec;
     const clicks = A.bus('click');
-    for (let b = 0; b < countIn + loops * loopBeats; b++) A.click(startAudio + b * beatSec, b % 4 === 0, clicks);
+    for (let b = 0; b < countIn + loops * loopBeats; b++) A.click(startAudio + b * beatSec, b < countIn ? b % 4 === 0 : (b - countIn) % def.beatsPerBar === 0, clicks);
     const box = more(col, `<div class="muted small">${esc(intro)}</div>
       <div class="jam-pstatus"><b>Count-in…</b> <button class="small-btn" data-act="cancelpractice">Cancel</button></div><div class="jam-loops"></div>`, 'jam-card');
     scrollDown(box);
@@ -395,12 +423,12 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     for (let k = 0; k < p.loops; k++) {
       const lo = k * p.loopMs - stepMs / 2, hi = (k + 1) * p.loopMs - stepMs / 2;
       const hs = p.hits.filter(h => h.t >= lo && h.t < hi).map(h => Object.assign({}, h, { t: h.t - k * p.loopMs }));
-      const r = hs.length ? AN.analyze({ bpm: p.bpm, beatsPerBar: 4, bars: def.bars, hits: hs, groove: info }, { latencyMs: lat }) : null;
+      const r = hs.length ? AN.analyze({ bpm: p.bpm, beatsPerBar: def.beatsPerBar, bars: def.bars, hits: hs, groove: info }, { latencyMs: lat }) : null;
       perLoop.push(r && r.match ? { pct: Math.round(r.match.score * 100), note: loopNote(r), sd: Math.round(r.sdOff) } : { pct: 0, note: 'Nothing heard in this pass.', sd: null });
     }
     // The whole practice is kept as a play-along take too (Record tab).
     if (p.hits.length && window.DrumRecorder) {
-      window.DrumRecorder.addTake({ id: String(Date.now()), createdAt: new Date().toISOString(), bpm: p.bpm, beatsPerBar: 4, countInBeats: 4, latencyMs: lat,
+      window.DrumRecorder.addTake({ id: String(Date.now()), createdAt: new Date().toISOString(), bpm: p.bpm, beatsPerBar: def.beatsPerBar, countInBeats: 4, latencyMs: lat,
         bars: p.loops * def.bars, hits: p.hits, cc: [], groove: { id: def.id, name: def.name, loops: p.loops, mute: [], def } });
     }
     const bar = pct => (pct >= 85 ? 'var(--ok)' : 'var(--accent)');
@@ -464,8 +492,8 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     const wait = more(col, 'Thinking up variations…', 'jam-bubble muted');
     scrollDown(wait);
     const refs = window.DrumLibrary ? await window.DrumLibrary.find(g.def, 'harder variation', g.bpm, 3) : [];
-    const prompt = `Make exactly 3 variations of groove ${g.letter}, each one step harder than the last ("one step up", "two steps up", "three steps up"). Keep every part the player played (each track, rimshots stay on snare_rim, ghost notes stay) and add or move only a few notes. Lean towards syncopated hi-hat ideas where they fit, since that's the player's goal. practiceBpm: about ${Math.max(60, g.bpm - 5)}. Track strings must be exactly stepsPerBeat × 4 × bars characters using x X g . (hihat may also use o O h).
-GROOVE ${g.letter} TRACKS (${g.groove.stepsPerBeat} steps per beat, ${g.groove.bars} bar): ${JSON.stringify(g.groove.tracks)}
+    const prompt = `Make exactly 3 variations of groove ${g.letter}, each one step harder than the last ("one step up", "two steps up", "three steps up"). Keep every part the player played (each track, rimshots stay on snare_rim, ghost notes stay) and add or move only a few notes. Lean towards syncopated hi-hat ideas where they fit, since that's the player's goal. practiceBpm: about ${Math.max(60, g.bpm - 5)}. Track strings must be exactly stepsPerBeat × ${g.groove.beatsPerBar} × bars characters using x X g . (hihat may also use o O h).${g.groove.beatsPerBar !== 4 ? ` This groove is a ${g.groove.beatsPerBar}-beat cycle played over 4/4 bars (the player counts it as ${g.groove.beatsPerBar * 2} 8th notes): keep that cycle length.` : ''}
+GROOVE ${g.letter} TRACKS (${g.groove.beatsPerBar} beats, ${g.groove.stepsPerBeat} steps per beat, ${g.groove.bars} bar${g.groove.bars > 1 ? 's' : ''}): ${JSON.stringify(g.groove.tracks)}
 ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow from:\n${window.DrumLibrary.describe(refs)}` : ''}`;
     try {
       const out = await window.DrumAI.json([ROLE, 'THE JAM:\n' + jamText()], prompt, SCHEMA);
@@ -491,13 +519,15 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     const tracks = {};
     Object.entries(v.tracks || {}).forEach(([t, str]) => { if (typeof str === 'string' && /[^.\s-]/.test(str)) tracks[t] = str.replace(/[\s|]/g, ''); });
     const def = G.normalise({ id: `jamvar-${session.take.id}-${Date.now()}-${i}`, name: v.name || `Variation ${i + 1}`, style: `Stretch of jam groove ${g.letter}`,
-      bpm: Number(v.practiceBpm) || g.bpm, beatsPerBar: 4, stepsPerBeat: Number(v.stepsPerBeat) || 4, bars: Number(v.bars) || 1, level: 0, focus: v.change || '', tracks });
+      bpm: Number(v.practiceBpm) || g.bpm, beatsPerBar: g.groove.beatsPerBar || 4, stepsPerBeat: Number(v.stepsPerBeat) || 4, bars: Number(v.bars) || 1, level: 0, focus: v.change || '', tracks });
+    // (A variation of a 3-beat cycle may come back as a 4/4 bar.)
+    if (G.validate(def).length && def.beatsPerBar !== 4) def.beatsPerBar = 4;
     if (G.validate(def).length) return null;
     // Any of his parts left out comes back (only when the grid is the same).
-    if (def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars) {
+    if (def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars && def.beatsPerBar === g.groove.beatsPerBar) {
       Object.entries(g.groove.tracks).forEach(([t, str]) => { if (!def.tracks[t]) def.tracks[t] = str; });
     }
-    const base = def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars ? g.def : null;
+    const base = def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars && def.beatsPerBar === g.groove.beatsPerBar ? g.def : null;
     return { def, base, level: v.level || '', change: v.change || '', why: v.why || '' };
   }
 
@@ -533,7 +563,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
       const r = s.tr.hits.filter(h => h.bar === b).map(h => h.res).filter(Number.isFinite);
       if (r.length < 4) return;
       const v = sd(r);
-      if (!best || v < best.sd) best = { bar: b, sd: Math.round(v), sec: ((b - 1) * s.barMs) / 1000 };
+      if (!best || v < best.sd) best = { bar: b, sd: Math.round(v), sec: s.toTake((b - 1) * s.barMs) / 1000 };
     });
     return best;
   }
