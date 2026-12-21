@@ -66,7 +66,7 @@
       : `Round ${round}. Same deal: just play. When you stop, I'll compare it with the last round.`);
     const box = more(els.log, `<button class="jam-big" data-act="start">Start jamming</button>
       <div class="muted small">No click · no tempo · just play. Press Stop (or the space bar) when you're done.${prev && round === 1 ? ` Your last jam was ${esc(prev.when)}.` : ''}</div>`, 'jam-start');
-    const past = pastJamsHTML();
+    const past = pastJamsHTML() + replayHTML();
     if (past) more(els.log, past, 'jam-card');
     box.querySelector('[data-act=start]').focus();
   }
@@ -265,7 +265,7 @@
     // Coach: headline.
     const n = grooves.length;
     const head = session.partNo > 1 ? coach(`Part ${session.partNo} of this jam: ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and ${n === 1 ? `one new groove, ${grooves[0].letter}` : `${n} new grooves, ${grooves[0].letter} to ${grooves[n - 1].letter}`}${again.length ? ` (${esc(again.join('; '))})` : ''}. The earlier ones are still in the chat below.` : ', but nothing repeated long enough to call it a groove.'}`)
-      : coach(`${opts.take ? `Your jam from ${esc(talk.when)}` : 'Nice jam'}. ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and you settled into ${n === 1 ? 'one groove' : `${n} grooves`}. Tap one to see it and hear it back.` : ', but nothing repeated long enough to call it a groove. Here\'s the whole jam to listen back to.'}`);
+      : coach(`${opts.take ? `Your ${opts.take.jam ? 'jam' : 'take'} from ${esc(talk.when)}` : 'Nice jam'}. ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and you settled into ${n === 1 ? 'one groove' : `${n} grooves`}. Tap one to see it and hear it back.` : ', but nothing repeated long enough to call it a groove. Here\'s the whole jam to listen back to.'}`);
     // Session strip + groove buttons + selected groove.
     const runs = [];
     tr.bars.forEach(b => {
@@ -299,7 +299,7 @@
 
     // Coach observations: rules first, the AI coach's own words if a key is set.
     const obs = more(head, esc(observations()), 'jam-bubble');
-    if (!opts.take && window.DrumAI && window.DrumAI.hasKey()) aiObservations(obs);
+    if ((!opts.take || opts.replay) && window.DrumAI && window.DrumAI.hasKey()) aiObservations(obs);
     more(head, 'Where do you want to go from here? Pick one, or ask me about any groove in the chat below.', 'jam-bubble');
     session.choices = more(head, choicesHTML(), 'jam-choices');
     if (!opts.take) saveRound();
@@ -685,6 +685,25 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
       ${list.map(t => { const n = t.msgs.filter(m => m.role === 'user').length; return `<button class="jam-pastrow" data-act="openjam" data-id="${esc(t.id)}">
         <b>${esc(t.when)}</b><span class="muted small">${t.grooves} groove${t.grooves === 1 ? '' : 's'}${t.takeIds.length > 1 ? ` · ${t.takeIds.length} parts` : ''}${n ? ` · ${n} message${n === 1 ? '' : 's'}` : ''}${t.words && t.words[0] ? ` · ${esc(t.words[0])}` : ''}</span><span class="grow"></span><span class="small">Open ›</span></button>`; }).join('')}</div>`;
   }
+  // Any saved take (a jam or a Record tab take) run through the review as if just played.
+  function replayHTML() {
+    const all = (window.DrumRecorder ? window.DrumRecorder.takes() : []).filter(t => t.hits && t.hits.length >= 16).slice(0, 25);
+    if (!all.length) return '';
+    const len = t => mmss((Math.max(...t.hits.map(h => h.t)) - Math.min(...t.hits.map(h => h.t))) / 1000);
+    return `<div class="jam-past jam-replay"><div class="muted small">Or use a take you've already played <span class="jam-hint">(no need to play it again)</span></div>
+      <div class="jam-actions"><label class="sr" for="jam-replay">Saved take</label><select id="jam-replay">${all.map(t => `<option value="${esc(t.id)}">${esc(whenText(t))} · ${len(t)} · ${t.jam ? 'jam' : t.groove ? `play-along: ${esc(t.groove.name)}` : `${t.bpm} BPM take`}</option>`).join('')}</select>
+      <button class="small-btn primary" data-act="replay">Review this take</button></div></div>`;
+  }
+  function replay(id) {
+    const take = (window.DrumRecorder ? window.DrumRecorder.takes() : []).find(t => t.id === id);
+    if (!take) return;
+    // Already has a saved chat: open that, so the conversation isn't lost.
+    const saved = talks().find(t => t.takeIds[0] === id);
+    if (saved) { openJam(saved.id); return; }
+    stopAll();
+    talk = null;
+    review(null, null, { take, replay: true });
+  }
   function openJam(id) {
     const t = talks().find(x => x.id === id);
     const all = window.DrumRecorder ? window.DrumRecorder.takes() : [];
@@ -997,6 +1016,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     if (act === 'start') startJam();
     else if (act === 'keepjam') startJam(true);
     else if (act === 'openjam') openJam(btn.dataset.id);
+    else if (act === 'replay') replay($('#jam-replay').value);
     else if (act === 'talkplay') { const g = talk.grooves.find(x => x.letter === btn.dataset.g); if (g) playLoop(btn, g.def, g.bpm); }
     else if (act === 'varview' && card) {
       card.querySelectorAll('[data-act=varview]').forEach(b => b.classList.toggle('active', b === btn));
