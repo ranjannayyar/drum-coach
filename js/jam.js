@@ -15,10 +15,11 @@
   const EN = window.DrumEngine;
   const KM = window.DrumKitMap;
   const $ = s => document.querySelector(s);
-  const els = { trail: $('#jam-trail'), log: $('#jam-log') };
+  const els = { trail: $('#jam-trail'), log: $('#jam-log'), talk: $('#jam-talk') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const COLOURS = ['#58a6ff', '#ffb020', '#3fb950', '#d2a8ff', '#ff7b72', '#39c5cf', '#e3b341', '#f778ba'];
   const HISTORY = 'drumcoach.jams.v1';
+  const TALKS = 'drumcoach.jamtalk.v1'; // each jam's chat, for Past jams
   const STEP_TRACKS = ['hihat', 'hh_pedal', 'snare', 'snare_rim', 'kick', 'tom1', 'tom2', 'tom4', 'crash1', 'crash2', 'ride'];
   const NAME = t => (window.DrumSummary && window.DrumSummary.TRACK_NAME[t]) || t;
   const grid = (g, opts) => (window.DrumSummary ? window.DrumSummary.gridHTML(g, opts) : '');
@@ -32,6 +33,7 @@
   let player = null;   // whatever is playing: { bus, clicks, btn, label, timer }
   let practice = null; // a practice loop being recorded
   let busy = false;
+  let talk = null;     // the chat about the whole jam: { id, when, takeIds, grooves (all parts), msgs, parts, vars }
 
   // ---------- the conversation ----------
   const DRUM_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="15" rx="8" ry="3.5"></ellipse><path d="M4 15v-3c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v3"></path><path d="M7 4l5 8M17 4l-5 8"></path></svg>';
@@ -57,23 +59,29 @@
   function lastRound() { try { return JSON.parse(localStorage.getItem(HISTORY) || '[]')[0] || null; } catch (e) { return null; } }
   function startScreen() {
     stopAll();
-    phase = 'idle'; session = null; els.log.innerHTML = ''; trail(0);
+    phase = 'idle'; session = null; talk = null; els.talk.hidden = true; els.talk.innerHTML = ''; els.log.innerHTML = ''; trail(0);
     const prev = lastRound();
     coach(round === 1
       ? 'No click and no tempo this time. Just play whatever feels good, and I\'ll listen and pick out the grooves.'
       : `Round ${round}. Same deal: just play. When you stop, I'll compare it with the last round.`);
     const box = more(els.log, `<button class="jam-big" data-act="start">Start jamming</button>
       <div class="muted small">No click · no tempo · just play. Press Stop (or the space bar) when you're done.${prev && round === 1 ? ` Your last jam was ${esc(prev.when)}.` : ''}</div>`, 'jam-start');
+    const past = pastJamsHTML();
+    if (past) more(els.log, past, 'jam-card');
     box.querySelector('[data-act=start]').focus();
   }
 
-  async function startJam() {
+  // cont: Keep jamming from the chat (same jam, same conversation).
+  async function startJam(cont) {
     if (window.DrumRecorder && window.DrumRecorder.isBusy()) { coach('The Record tab is recording right now. Stop it first.'); return; }
+    if (busy) return;
     stopAll();
     await A.resume();
-    jam = { start: performance.now(), hits: [], cc: [], live: null, liveAt: 0 };
+    cont = !!(cont && talk);
+    jam = { start: performance.now(), hits: [], cc: [], live: null, liveAt: 0, cont };
     phase = 'jamming'; els.log.innerHTML = ''; trail(0);
-    coach(round === 1 ? 'I\'m listening. Play whatever you like.' : `Round ${round}. I'm listening.`);
+    if (cont) { els.talk.hidden = true; me('Keep jamming.'); coach(`I'm listening. Anything new will be groove ${letterAt(talk.grooves.length)} onwards, and it all stays in the same chat.`); }
+    else coach(round === 1 ? 'I\'m listening. Play whatever you like.' : `Round ${round}. I'm listening.`);
     jam.box = more(els.log, `<div class="jam-rec"><span class="jam-dot" aria-hidden="true"></span><span class="jam-clock">0:00</span>
         <span class="muted small jam-hits">0 hits</span><span class="grow"></span><button class="primary" data-act="stop">■ Stop</button></div>
       <div class="muted small">Grooves I'm hearing</div><div class="jam-live"><span class="muted small">Play a few bars…</span></div>`, 'jam-card');
@@ -100,10 +108,15 @@
   function stopJam() {
     if (!jam) return;
     clearInterval(jam.timer);
-    const hits = jam.hits, cc = jam.cc;
+    const hits = jam.hits, cc = jam.cc, cont = jam.cont;
     jam = null;
+    if (hits.length < 16 && cont) {
+      phase = 'review'; els.log.innerHTML = '';
+      coach('I didn\'t hear enough in that bit to add anything. The chat about your jam is below, and Keep jamming is there when you\'re ready.');
+      showTalk(); return;
+    }
     if (hits.length < 16) { startScreen(); coach('I didn\'t hear enough to work with. Play for at least a minute or so, then press Stop.'); return; }
-    review(hits, cc);
+    review(hits, cc, { cont });
   }
 
   function onMidi(ev) {
@@ -133,11 +146,15 @@
       bars: Math.max(1, Math.ceil(beats.length / 4), Math.ceil((Math.max(...shifted.map(h => h.t)) + 1) / (240000 / bpm))), hits: shifted, cc: cc.map(c => Object.assign({}, c, { t: c.t - origin })), beats,
       free: { setBpm: 95, shiftMs: origin, fit: Math.round((fits[fits.length >> 1] || 0) * 100) / 100, tracked: true }, jam: true,
     };
+    if (quick) { const a = analyseTake(take); return a && a.found; }
+    return analyseTake(take);
+  }
+  // A saved jam take (with its beat map) read again: the same grooves as when it was played.
+  function analyseTake(take) {
     const result = AN.analyze(take, { grid: 'auto', latencyMs: 0 });
     if (!result) return null;
     const tr = result.transcription;
     const found = EN.extractGrooves(tr);
-    if (quick) return found;
     return { take, result, tr, found };
   }
 
@@ -189,14 +206,27 @@
     return parts.join(', ') || 'groove';
   }
 
-  function review(hits, cc) {
+  // opts.cont: more playing in the same jam (Keep jamming), so its grooves carry on the letters.
+  // opts.take: a saved jam take opened again from Past jams (nothing new is saved).
+  function review(hits, cc, opts = {}) {
     phase = 'review'; trail(1);
     els.log.innerHTML = '';
-    me('That\'s me done.');
-    const s = process(hits, cc, false);
-    if (!s) { coach('I couldn\'t find a steady pulse in that. Try a longer jam with a clear kick and backbeat.'); backButton(); return; }
+    if (!opts.take) me(opts.cont ? 'Done, that\'s the next bit.' : 'That\'s me done.');
+    const s = opts.take ? analyseTake(opts.take) : process(hits, cc, false);
+    if (!s) {
+      if (opts.cont && talk) { coach('I couldn\'t find a steady pulse in that bit. The chat about the earlier grooves is still below.'); showTalk(); return; }
+      coach('I couldn\'t find a steady pulse in that. Try a longer jam with a clear kick and backbeat.'); backButton(); return;
+    }
     const { take, tr, found, result } = s;
-    if (window.DrumRecorder) window.DrumRecorder.addTake(take);
+    if (opts.take) hits = take.hits;
+    else if (window.DrumRecorder) window.DrumRecorder.addTake(take);
+    // Letters carry on from the earlier part of the jam (D, E… after A–C).
+    const offset = opts.cont && talk ? talk.grooves.length : 0;
+    if (offset) {
+      const map = {};
+      found.grooves.forEach((g, i) => { map[g.letter] = letterAt(offset + i); g.letter = map[g.letter]; });
+      found.strip.forEach(b => { if (b.label) b.label = map[b.label] || b.label; });
+    }
     const stepMs = 60000 / take.bpm / tr.feel.stepsPerBeat, barMs = 240000 / take.bpm;
     const durationSec = (Math.max(...hits.map(h => h.t)) - Math.min(...hits.map(h => h.t))) / 1000;
     const full = tr.bars.filter(b => b.kind === 'full');
@@ -204,7 +234,7 @@
       const barSet = new Set(g.bars.flat());
       const res = tr.hits.filter(h => barSet.has(h.bar)).map(h => h.res).filter(Number.isFinite);
       const bpm = localBpm(tr, barSet, take.bpm, take, result.beats);
-      return Object.assign({}, g, { colour: COLOURS[i % COLOURS.length], barSet, bpm: Math.round(bpm), tight: Math.round(sd(res)),
+      return Object.assign({}, g, { colour: COLOURS[(offset + i) % COLOURS.length], barSet, bpm: Math.round(bpm), tight: Math.round(sd(res)),
         secs: g.barCount * barMs / 1000, words: describe(g.groove),
         def: Object.assign({}, g.groove, { id: `jam-${take.id}-${g.letter}`, name: `Jam groove ${g.letter}`, bpm: Math.round(bpm) }) });
     });
@@ -220,13 +250,22 @@
     const bpmStart = Math.round(localBpm(tr, firstBars, take.bpm, take, result.beats)), bpmEnd = Math.round(localBpm(tr, lastBars, take.bpm, take, result.beats));
     const tightest = grooves.length ? grooves.reduce((a, b) => (b.tight < a.tight ? b : a)) : null;
     const most = grooves.length ? grooves.reduce((a, b) => (b.barCount > a.barCount ? b : a)) : null;
-    const prev = lastRound();
+    const prev = opts.take ? null : lastRound();
     session = { take, tr, found, result, grooves, durationSec, hits: hits.length, stepMs, barMs, bpmStart, bpmEnd, tightest, most, toTake: result.toTake || (ms => ms),
       fillLand: landings.length >= 2 ? Math.round(avg(landings)) : null, fillCount: landings.length, inGrooves, prev, sel: tightest || most, chat: [] };
 
+    // The conversation about the whole jam (all its parts).
+    if (!opts.cont || !talk) talk = { id: take.id, when: whenText(take), takeIds: [], grooves: [], msgs: [], parts: [] };
+    if (!talk.takeIds.includes(take.id)) talk.takeIds.push(take.id);
+    session.partNo = talk.parts.length + 1;
+    talk.parts.push(session);
+    grooves.forEach(g => { g.part = session; talk.grooves.push(g); });
+    const again = grooves.map(g => { const old = talk.grooves.find(o => o.part !== session && sameCore(o, g)); return old ? `${g.letter} has the same kick and snare as ${old.letter}` : ''; }).filter(Boolean);
+
     // Coach: headline.
     const n = grooves.length;
-    const head = coach(`Nice jam. ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and you settled into ${n === 1 ? 'one groove' : `${n} grooves`}. Tap one to see it and hear it back.` : ', but nothing repeated long enough to call it a groove. Here\'s the whole jam to listen back to.'}`);
+    const head = session.partNo > 1 ? coach(`Part ${session.partNo} of this jam: ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and ${n === 1 ? `one new groove, ${grooves[0].letter}` : `${n} new grooves, ${grooves[0].letter} to ${grooves[n - 1].letter}`}${again.length ? ` (${esc(again.join('; '))})` : ''}. The earlier ones are still in the chat below.` : ', but nothing repeated long enough to call it a groove.'}`)
+      : coach(`${opts.take ? `Your jam from ${esc(talk.when)}` : 'Nice jam'}. ${mmss(durationSec)}, ${hits.length.toLocaleString()} hits${n ? `, and you settled into ${n === 1 ? 'one groove' : `${n} grooves`}. Tap one to see it and hear it back.` : ', but nothing repeated long enough to call it a groove. Here\'s the whole jam to listen back to.'}`);
     // Session strip + groove buttons + selected groove.
     const runs = [];
     tr.bars.forEach(b => {
@@ -260,10 +299,12 @@
 
     // Coach observations: rules first, the AI coach's own words if a key is set.
     const obs = more(head, esc(observations()), 'jam-bubble');
-    if (window.DrumAI && window.DrumAI.hasKey()) aiObservations(obs);
-    more(head, 'Where do you want to go from here?', 'jam-bubble');
+    if (!opts.take && window.DrumAI && window.DrumAI.hasKey()) aiObservations(obs);
+    more(head, 'Where do you want to go from here? Pick one, or ask me about any groove in the chat below.', 'jam-bubble');
     session.choices = more(head, choicesHTML(), 'jam-choices');
-    saveRound();
+    if (!opts.take) saveRound();
+    if (session.partNo > 1 && !opts.quiet) talkNote(`Part ${session.partNo}: ${n ? `added groove${n > 1 ? 's' : ''} ${grooves.map(g => g.letter).join(', ')}` : 'no new grooves'}.`);
+    if (!opts.quiet) { showTalk(); saveTalk(); }
     scrollDown(els.log.firstElementChild);
   }
 
@@ -279,8 +320,7 @@
   }
 
   // What the AI coach is told about the jam.
-  function jamText() {
-    const s = session;
+  function jamText(s = session) {
     return `A free jam (no click), ${mmss(s.durationSec)} long, ${s.hits} hits, tempo worked out from the playing: about ${s.bpmStart} BPM at the start and ${s.bpmEnd} at the end.
 Grooves found (bars played the same way, as their essence: notes played in at least half their bars; timing spread is against the player's own pulse):
 ${s.grooves.map(g => `- Groove ${g.letter}: ${g.barCount} bars (${g.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')}), about ${g.bpm} BPM, timing spread ±${g.tight} ms, ${g.words}. Tracks (${g.groove.beatsPerBar} beats, ${g.groove.stepsPerBeat} steps per beat, ${g.groove.bars} bar${g.groove.bars > 1 ? "s" : ""}): ${JSON.stringify(g.groove.tracks)}`).join('\n') || '- none'}
@@ -359,8 +399,8 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     const end = evs.length ? Math.max(...evs.map(e => e.t)) : 0;
     playEvents(btn, evs, end);
   }
-  function playYours(btn) {
-    const s = session, g = s.sel;
+  function playYours(btn, g) {
+    const s = g.part || session;
     if (player && player.btn === btn) { stopPlay(); return; }
     const { events, durMs } = typicalEvents(s.take, s.tr, g, s.toTake);
     if (events.length) playEvents(btn, events, durMs);
@@ -463,6 +503,203 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     return bits.join(' ') || `Timing ±${Math.round(r.sdOff)} ms.`;
   }
 
+  // ---------- Talk about the jam ----------
+  // One chat under the review that knows every groove of the jam (all its parts, if you kept
+  // jamming). Ask for a change to a groove by its letter; the answer comes back as playable
+  // cards compared with what you played. Each jam's chat is saved, so it can be opened again.
+  const letterAt = i => (i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + (i % 26))}${Math.floor(i / 26) + 1}`);
+  const whenText = take => new Date(take.createdAt || Number(take.id) || Date.now()).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // Same kick and backbeat (by position), whatever the hands do on the cymbals.
+  function sameCore(a, b) {
+    const x = a.groove, y = b.groove;
+    if (x.stepsPerBeat !== y.stepsPerBeat || x.beatsPerBar !== y.beatsPerBar || x.bars !== y.bars) return false;
+    const pos = (t, k) => (G.clean(t[k] || '').match(/./g) || []).map(c => (c === '.' || c === '-' || c === 'g' ? '.' : 'x')).join('');
+    const back = t => { const s = pos(t, 'snare'), r = pos(t, 'snare_rim'), n = Math.max(s.length, r.length); let o = ''; for (let i = 0; i < n; i++) o += s[i] === 'x' || r[i] === 'x' ? 'x' : '.'; return o; };
+    return pos(x.tracks, 'kick') === pos(y.tracks, 'kick') && back(x.tracks) === back(y.tracks) && /x/.test(pos(x.tracks, 'kick') + back(x.tracks));
+  }
+  const rangesText = g => g.ranges.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ');
+
+  function talkText() {
+    return talk.parts.map((p, i) => (talk.parts.length > 1 ? `PART ${i + 1}${i ? ' (the player kept jamming; bar numbers start again at 1 in each part)' : ''}:\n` : '') + jamText(p)).join('\n\n');
+  }
+  const TALK_RULES = `You are now chatting with the player after this jam. Its grooves are named by letter (A, B, C…) across the whole jam. Answer questions about any of them, by letter.
+When the player asks you to change a groove, make a new version of it, or suggest a groove, include each groove you suggest as a fenced block, exactly like this (one block per groove, at most 3):
+\`\`\`groove
+{"name":"Short name","basedOn":"C","change":"What changed, by count","why":"What it teaches, one sentence","beatsPerBar":4,"stepsPerBeat":4,"bars":1,"practiceBpm":90,"dropped":[],"tracks":{"hihat":"x.x.x.x.x.x.x.x.","snare_rim":"....x.......x...","kick":"x.......x......."}}
+\`\`\`
+Rules for groove blocks:
+- basedOn is the letter of the player's groove it starts from ("" for a brand-new groove). Start from that groove's tracks as given in THE JAM and change only what was asked.
+- Keep every part the player played (each track, rimshots on snare_rim, ghost notes) unless they ask to drop one; then list that track in "dropped".
+- Keep the groove's beatsPerBar and bars (a 3-beat cycle stays 3 beats, a 2-bar phrase stays 2 bars) unless they ask otherwise.
+- Each track string has exactly stepsPerBeat × beatsPerBar × bars characters, no spaces: x hit, X accent, g ghost, . rest; hihat may also use o open, O accented open, h half-open. Use stepsPerBeat 3 for swing, shuffle or triplet feels (a straight "&" becomes the third triplet), 4 for 16ths, 2 for 8ths.
+- Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride.
+- practiceBpm: a tempo they can play it cleanly at first (at or a little below the groove's tempo).
+- The app shows each block as a playable card next to their groove, so don't spell the pattern out again in your text.
+If it isn't clear which groove they mean, ask. Keep your text short (under 100 words). Plain text; **bold** is fine.`;
+
+  function showTalk() {
+    if (!talk) { els.talk.hidden = true; return; }
+    els.talk.hidden = false;
+    const multi = talk.parts.length > 1;
+    els.talk.innerHTML = `<div class="jam-talkhead"><div class="jam-avatar">${DRUM_ICON}</div><div><b>Talk about this jam</b>
+        <div class="muted small">Ask about any groove by its letter, for example "make groove ${esc((talk.grooves[talk.grooves.length - 1] || { letter: 'A' }).letter)} swing" or "add ghost notes to A". Changes come back as cards you can play, practise and save.</div></div></div>
+      ${talk.grooves.length ? `<div class="jam-talkgrooves">${talk.grooves.map(g => `<button class="jam-tg" data-act="talkplay" data-g="${esc(g.letter)}" title="${esc(g.words)} · ${g.bpm} BPM${multi ? ` · part ${g.part.partNo}` : ''} · click to hear it">
+          <span class="jam-gletter" style="color:${g.colour}">${esc(g.letter)}</span><span class="small">${esc(g.words)}</span><span class="muted small">${g.bpm} BPM${multi ? ` · part ${g.part.partNo}` : ''}</span></button>`).join('')}</div>` : ''}
+      <div class="jam-chat jam-talklog"></div>
+      <form class="jam-form jam-talkform"><label class="sr" for="jam-talk-input">Message the coach about this jam</label>
+        <input id="jam-talk-input" placeholder="Ask about any groove, e.g. “make groove A a bit funkier”…" autocomplete="off"><button class="primary" type="submit">Send</button></form>
+      <div class="jam-actions jam-keep"><button class="small-btn primary" data-act="keepjam">● Keep jamming</button>
+        <span class="muted small">Play some more. The new grooves join this chat (${esc(letterAt(talk.grooves.length))}, ${esc(letterAt(talk.grooves.length + 1))}…).</span>
+        <span class="grow"></span><button class="small-btn" data-act="back" title="This chat is saved under Past jams">Start a new jam</button></div>`;
+    renderTalk();
+  }
+  function renderTalk() {
+    const log = els.talk.querySelector('.jam-talklog');
+    if (!log) return;
+    talk.vars = [];
+    log.innerHTML = '';
+    talk.msgs.forEach(m => talkBubble(log, m));
+  }
+  function talkBubble(log, m) {
+    const d = document.createElement('div');
+    if (m.role === 'user') { d.className = 'jam-me'; d.textContent = m.shown || m.texts[0]; log.appendChild(d); return d; }
+    if (m.role === 'note') { d.className = 'jam-talknote muted small'; d.textContent = m.text; log.appendChild(d); return d; }
+    d.className = 'jam-bubble';
+    d.innerHTML = fmt(stripBlocks(m.text || ''));
+    log.appendChild(d);
+    talkCards(log, m.text || '');
+    return d;
+  }
+  const BLOCK = /```groove\s*([\s\S]*?)(```|$)/g;
+  const stripBlocks = t => t.replace(BLOCK, '').replace(/\n{3,}/g, '\n\n').trim();
+  const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  function talkCards(log, text) {
+    let m; const bad = [];
+    BLOCK.lastIndex = 0;
+    while ((m = BLOCK.exec(text))) {
+      let v = null;
+      try { v = JSON.parse(m[1].trim()); } catch (e) { bad.push('one groove came back garbled'); continue; }
+      const g = talk.grooves.find(x => x.letter === String(v.basedOn || '').trim().toUpperCase().replace(/^GROOVE\s*/, '')) || null;
+      const made = makeVar(v, talk.vars.length, g, g ? `Change to jam groove ${g.letter}` : 'From the jam chat');
+      if (!made) { bad.push(`"${v.name || 'a groove'}" didn't fit the grid`); continue; }
+      made.from = g;
+      talk.vars.push(made);
+      const d = document.createElement('div'); d.className = 'jam-card jam-var'; d.dataset.vi = talk.vars.length - 1;
+      d.innerHTML = varCardHTML(made, talk.vars.length - 1);
+      log.appendChild(d);
+    }
+    if (bad.length) { const n = document.createElement('div'); n.className = 'jam-talknote muted small'; n.textContent = `(${bad.join('; ')}, so I left it out. Ask again if you want it.)`; log.appendChild(n); }
+  }
+  function varCardHTML(v, i) {
+    const d = v.def, g = v.from;
+    const grain = d.stepsPerBeat === 4 ? '16ths' : d.stepsPerBeat === 3 ? 'triplets' : '8ths';
+    return `<div class="jam-selhead"><b>${esc(d.name)}</b> <span class="muted small">· ${g ? `from groove ${esc(g.letter)} · ` : ''}${grain}${d.bars > 1 ? ' · 2 bars' : ''}${d.beatsPerBar !== 4 ? ` · ${d.beatsPerBar}-beat cycle` : ''}</span></div>
+      ${v.change ? `<div class="small"><b>Change:</b> ${esc(v.change)}</div>` : ''}
+      ${v.kept.length ? `<div class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</div>` : ''}
+      ${v.why ? `<div class="small muted">${esc(v.why)}</div>` : ''}
+      ${g ? `<div class="var-view"><div class="seg"><button class="seg-btn active" data-act="varview" data-view="after">Variation</button><button class="seg-btn" data-act="varview" data-view="before">Yours (${esc(g.letter)})</button></div>
+        ${v.base ? '<span class="key small"><span class="cellkey added"></span>added <span class="cellkey changed"></span>changed <span class="cellkey removed"></span>removed</span>' : ''}</div>` : ''}
+      <div class="ggrid" data-after>${grid(d, v.base ? { base: v.base } : undefined)}</div>
+      ${g ? `<div class="ggrid" data-before hidden>${v.base && d.stepsPerBeat !== g.groove.stepsPerBeat ? `<div class="muted small">Yours, moved onto this ${d.stepsPerBeat === 3 ? 'triplet ' : ''}grid to compare. ▶ Play yours plays it as you played it.</div>` : ''}${grid(v.base || g.def)}</div>` : ''}
+      <div class="jam-actions">
+        <button class="small-btn" data-act="tvplay" data-i="${i}">▶ Play variation</button>
+        ${g ? `<button class="small-btn" data-act="tvyours" data-i="${i}">▶ Play yours</button>` : ''}
+        <label class="small">Tempo <input type="number" class="jam-vbpm" min="30" max="260" value="${d.bpm}"> BPM</label>
+        <button class="small-btn primary" data-act="tvpractise" data-i="${i}">● Play along & score it</button>
+        <button class="small-btn" data-act="tvsave" data-i="${i}">Save to Grooves</button>
+      </div>`;
+  }
+  function talkNote(text) {
+    if (!talk) return;
+    talk.msgs.push({ role: 'note', text });
+  }
+  // Letters named in a message: "groove c", or a capital letter that is one of the jam's grooves.
+  function lettersIn(text) {
+    const known = new Set(talk.grooves.map(g => g.letter)), out = [];
+    const add = l => { l = l.toUpperCase(); if (known.has(l) && !out.includes(l)) out.push(l); };
+    (text.match(/\bgrooves?\s+([a-z]\d?)\b/gi) || []).forEach(m => add(m.split(/\s+/).pop()));
+    (text.match(/\b[A-Z]\d?\b/g) || []).forEach(l => { if (l !== 'I') add(l); });
+    return out.slice(0, 3);
+  }
+  async function talkSend(text) {
+    if (!talk) return;
+    const log = els.talk.querySelector('.jam-talklog');
+    if (!window.DrumAI || !window.DrumAI.hasKey()) {
+      talkBubble(log, { role: 'user', texts: [text] });
+      talkBubble(log, { role: 'assistant', text: 'To chat, add your Gemini key under Coach settings on the Record tab. Everything else here works without it.' });
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    // Bar-by-bar detail only for the grooves this message names (once per conversation).
+    talk.detail = talk.detail || [];
+    const texts = [text], added = lettersIn(text).filter(l => !talk.detail.includes(l));
+    added.forEach(l => {
+      const g = talk.grooves.find(x => x.letter === l);
+      texts.push(`[App note: bar by bar, what the player played in groove ${l} (same notation; timing spread per bar against their own pulse${talk.parts.length > 1 ? `; bars of part ${g.part.partNo}` : ''}):\n${barDetail(g)}]`);
+      talk.detail.push(l);
+    });
+    const um = { role: 'user', texts, shown: text };
+    talk.msgs.push(um);
+    talkBubble(log, um);
+    const b = document.createElement('div'); b.className = 'jam-bubble'; b.textContent = '…'; log.appendChild(b);
+    scrollDown(b);
+    try {
+      const history = talk.msgs.filter(m => m.role === 'user' || m.role === 'assistant').map(m => (m.role === 'user' ? { role: 'user', texts: m.texts } : { role: 'assistant', text: m.text, raw: m.raw }));
+      const r = await window.DrumAI.chat([ROLE, TALK_RULES, 'THE JAM:\n' + talkText()], history, live => { b.innerHTML = fmt(stripBlocks(live)) || '…'; });
+      const am = { role: 'assistant', text: r.text || '', raw: r.raw };
+      talk.msgs.push(am);
+      b.remove();
+      const shown = talkBubble(log, am);
+      saveTalk();
+      scrollDown(shown);
+    } catch (e) {
+      b.textContent = (e && e.message) || 'The coach couldn\'t answer.';
+      talk.msgs.pop();
+      talk.detail = talk.detail.filter(l => !added.includes(l));
+    }
+    busy = false;
+  }
+
+  // Saved chats, newest first. Takes stay in the Record tab's list (the last 50 takes).
+  function talks() { try { return JSON.parse(localStorage.getItem(TALKS) || '[]'); } catch (e) { return []; } }
+  function saveTalk() {
+    if (!talk) return;
+    const entry = { id: talk.id, when: talk.when, takeIds: talk.takeIds.slice(), grooves: talk.grooves.length,
+      words: talk.grooves.slice(0, 3).map(g => g.words), msgs: talk.msgs, detail: talk.detail || [] };
+    let list = talks().filter(t => t.id !== talk.id);
+    list.unshift(entry);
+    list = list.slice(0, 20);
+    for (let k = 0; k < 3; k++) {
+      try { localStorage.setItem(TALKS, JSON.stringify(list)); return; } catch (e) {
+        // Too big: drop the provider's raw replies (only needed to carry on smoothly), then old jams.
+        if (k === 0) list.forEach((t, i) => { if (i) t.msgs = t.msgs.map(m => Object.assign({}, m, { raw: undefined })); });
+        else list = list.slice(0, 5);
+      }
+    }
+  }
+  function pastJamsHTML() {
+    const list = talks().slice(0, 6);
+    if (!list.length) return '';
+    return `<div class="jam-past"><div class="muted small">Past jams <span class="jam-hint">(open one to listen back and carry on the chat)</span></div>
+      ${list.map(t => { const n = t.msgs.filter(m => m.role === 'user').length; return `<button class="jam-pastrow" data-act="openjam" data-id="${esc(t.id)}">
+        <b>${esc(t.when)}</b><span class="muted small">${t.grooves} groove${t.grooves === 1 ? '' : 's'}${t.takeIds.length > 1 ? ` · ${t.takeIds.length} parts` : ''}${n ? ` · ${n} message${n === 1 ? '' : 's'}` : ''}${t.words && t.words[0] ? ` · ${esc(t.words[0])}` : ''}</span><span class="grow"></span><span class="small">Open ›</span></button>`; }).join('')}</div>`;
+  }
+  function openJam(id) {
+    const t = talks().find(x => x.id === id);
+    const all = window.DrumRecorder ? window.DrumRecorder.takes() : [];
+    const takes = t ? t.takeIds.map(k => all.find(x => x.id === k)).filter(Boolean) : [];
+    if (!t || !takes.length) { coach('That jam\'s recording isn\'t in this browser any more (the Record tab keeps the last 50 takes), so I can\'t open it.'); return; }
+    stopAll();
+    talk = null;
+    takes.forEach((take, i) => review(null, null, { take, cont: i > 0, quiet: true }));
+    if (!talk) return;
+    talk.id = t.id; talk.when = t.when; talk.msgs = t.msgs || []; talk.detail = t.detail || [];
+    if (takes.length < t.takeIds.length) talkNote(`${t.takeIds.length - takes.length} part of this jam is no longer saved, so its grooves are missing.`);
+    showTalk();
+    els.talk.scrollIntoView({ block: 'start' });
+  }
+
   // ---------- 3a. Stretch it ----------
   const SCHEMA = {
     type: 'object', additionalProperties: false, required: ['variations'],
@@ -514,21 +751,50 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
       more(col, '<button class="small-btn" data-act="stretchretry">Try again</button>', 'jam-actions');
     }
   }
-  // A variation, checked: playable, same grid as the groove where possible, every part kept.
-  function makeVar(v, i, g) {
+  // A variation, checked: playable, every part of his groove kept (unless the coach says it
+  // dropped one on purpose), and lined up with his groove so the changes can be shown.
+  // g: the jam groove it comes from (or null for a brand-new groove).
+  function makeVar(v, i, g, style) {
+    v = v || {};
     const tracks = {};
-    Object.entries(v.tracks || {}).forEach(([t, str]) => { if (typeof str === 'string' && /[^.\s-]/.test(str)) tracks[t] = str.replace(/[\s|]/g, ''); });
-    const def = G.normalise({ id: `jamvar-${session.take.id}-${Date.now()}-${i}`, name: v.name || `Variation ${i + 1}`, style: `Stretch of jam groove ${g.letter}`,
-      bpm: Number(v.practiceBpm) || g.bpm, beatsPerBar: g.groove.beatsPerBar || 4, stepsPerBeat: Number(v.stepsPerBeat) || 4, bars: Number(v.bars) || 1, level: 0, focus: v.change || '', tracks });
+    Object.entries(v.tracks || {}).forEach(([t, str]) => { if (STEP_TRACKS.includes(t) && typeof str === 'string' && /[^.\s-]/.test(str)) tracks[t] = str.replace(/[\s|]/g, ''); });
+    if (!Object.keys(tracks).length) return null;
+    const own = g ? g.groove : null;
+    const def = G.normalise({ id: `jamvar-${(g && g.part ? g.part : session).take.id}-${Date.now()}-${i}`, name: v.name || `Variation ${i + 1}`, style: style || (g ? `Stretch of jam groove ${g.letter}` : 'From your jam'),
+      bpm: Math.max(30, Math.min(260, Number(v.practiceBpm) || (g ? g.bpm : 90))), beatsPerBar: Number(v.beatsPerBar) || (own && own.beatsPerBar) || 4,
+      stepsPerBeat: [2, 3, 4].includes(Number(v.stepsPerBeat)) ? Number(v.stepsPerBeat) : 4, bars: Number(v.bars) === 2 ? 2 : 1, level: 0, focus: v.change || '', tracks });
     // (A variation of a 3-beat cycle may come back as a 4/4 bar.)
     if (G.validate(def).length && def.beatsPerBar !== 4) def.beatsPerBar = 4;
     if (G.validate(def).length) return null;
-    // Any of his parts left out comes back (only when the grid is the same).
-    if (def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars && def.beatsPerBar === g.groove.beatsPerBar) {
-      Object.entries(g.groove.tracks).forEach(([t, str]) => { if (!def.tracks[t]) def.tracks[t] = str; });
+    // His groove on the variation's grid (8ths to 16ths, straight to triplets, 1 bar to 2).
+    const base = own && def.beatsPerBar === own.beatsPerBar && def.bars % own.bars === 0 ? Object.assign({}, g.def, reshape(own, def.stepsPerBeat, def.bars)) : null;
+    const kept = [];
+    if (base) {
+      const dropped = new Set((Array.isArray(v.dropped) ? v.dropped : []).map(String));
+      Object.entries(base.tracks).forEach(([t, str]) => { if (!def.tracks[t] && !dropped.has(t) && /[^.\-]/.test(str)) { def.tracks[t] = str; kept.push(NAME(t).toLowerCase()); } });
     }
-    const base = def.stepsPerBeat === g.groove.stepsPerBeat && def.bars === g.groove.bars && def.beatsPerBar === g.groove.beatsPerBar ? g.def : null;
-    return { def, base, level: v.level || '', change: v.change || '', why: v.why || '' };
+    return { def, base, kept, level: v.level || '', change: v.change || '', why: v.why || '' };
+  }
+  // Move a pattern onto another grid and/or repeat it, to compare it with a variation step
+  // by step. Going to triplets, a straight "&" lands on the triplet "let" (how a swung 8th is played).
+  const STRENGTH = { X: 4, O: 4, x: 3, o: 3, h: 2, g: 1 };
+  function reshape(g, spb, bars) {
+    if (g.stepsPerBeat === spb && g.bars === bars) return g;
+    const from = g.stepsPerBeat, n = spb * g.beatsPerBar * bars, tracks = {};
+    Object.entries(g.tracks).forEach(([t, str]) => {
+      const src = G.clean(str), out = Array(n).fill('.');
+      for (let rep = 0; rep < bars / g.bars; rep++) {
+        src.split('').forEach((c, k) => {
+          if (c === '.' || c === '-') return;
+          const beat = Math.floor(k / from), frac = (k % from) / from;
+          const sub = spb === 3 && Math.abs(frac - 0.5) < 1e-6 ? 2 : Math.min(spb - 1, Math.round(frac * spb));
+          const j = rep * (src.length / from) * spb + beat * spb + sub;
+          if (j < n && (STRENGTH[c] || 0) > (STRENGTH[out[j]] || 0)) out[j] = c;
+        });
+      }
+      tracks[t] = out.join('');
+    });
+    return Object.assign({}, g, { stepsPerBeat: spb, bars, tracks });
   }
 
   // ---------- 3b. Refine it ----------
@@ -569,7 +835,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
   }
   // Bar by bar, only for the groove being refined (a long jam is far too much to send whole).
   function barDetail(g) {
-    const s = session;
+    const s = g.part || session;
     return g.bars.flat().slice(0, 32).map(b => {
       const bar = s.tr.bars.find(x => x.bar === b);
       if (!bar) return '';
@@ -722,18 +988,32 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
   }
 
   // ---------- events ----------
-  els.log.addEventListener('click', e => {
+  function onClick(e) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act, s = session, i = Number(btn.dataset.i);
+    const card = btn.closest('.jam-var'), tv = card && talk ? talk.vars[Number(card.dataset.vi)] : null;
+    const vbpm = () => Math.max(30, Math.min(260, Number(card.querySelector('.jam-vbpm').value) || tv.def.bpm));
     if (act === 'start') startJam();
+    else if (act === 'keepjam') startJam(true);
+    else if (act === 'openjam') openJam(btn.dataset.id);
+    else if (act === 'talkplay') { const g = talk.grooves.find(x => x.letter === btn.dataset.g); if (g) playLoop(btn, g.def, g.bpm); }
+    else if (act === 'varview' && card) {
+      card.querySelectorAll('[data-act=varview]').forEach(b => b.classList.toggle('active', b === btn));
+      card.querySelector('[data-after]').hidden = btn.dataset.view !== 'after';
+      card.querySelector('[data-before]').hidden = btn.dataset.view !== 'before';
+    }
+    else if (act === 'tvplay' && tv) playLoop(btn, tv.def, vbpm());
+    else if (act === 'tvyours' && tv) playYours(btn, tv.from);
+    else if (act === 'tvpractise' && tv) { const bpm = vbpm(); practise(tv.def, bpm, card.parentElement, `${tv.def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`); }
+    else if (act === 'tvsave' && tv) { G.addUserGroove(tv.def); btn.textContent = 'Saved'; btn.disabled = true; }
     else if (act === 'stop') stopJam();
     else if (act === 'back') { round++; startScreen(); window.scrollTo(0, 0); }
     else if (act === 'pick') pick(btn.dataset.g);
     else if (act === 'seek') { const g = s.grooves.find(x => x.barSet.has(Number(btn.dataset.bar))); if (g) pick(g.letter); playJamFrom(btn, Number(btn.dataset.bar)); }
     else if (act === 'playjam') playJamFrom(btn, 1);
     else if (act === 'playgroove') playLoop(btn, s.sel.def, s.sel.bpm);
-    else if (act === 'playyours') playYours(btn);
+    else if (act === 'playyours') playYours(btn, s.sel);
     else if (act === 'savegroove') { G.addUserGroove(Object.assign({}, s.sel.def, { name: `${s.sel.def.name} (${new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })})`, focus: `From your jam: ${s.sel.words}.` })); btn.textContent = 'Saved'; btn.disabled = true; }
     else if (act === 'stretch') stretch();
     else if (act === 'stretchretry') { btn.closest('.jam-actions').remove(); s.branchCol.closest('.jam-row').remove(); const prevMe = [...els.log.querySelectorAll('.jam-me')].pop(); if (prevMe) prevMe.remove(); s.choices = more(els.log, choicesHTML(), 'jam-choices'); s.branch = null; stretch(); }
@@ -749,16 +1029,22 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     else if (act === 'cancelpractice') cancelPractice();
     else if (act === 'again' || act === 'slower') {
       const holder = btn.closest('.jam-bubble'), def = holder._def, bpm = Number(holder.dataset.bpm) - (act === 'slower' ? 10 : 0);
-      me(act === 'slower' ? `Again at ${bpm} BPM.` : 'Again.');
-      practise(def, bpm, s.branchCol, `${def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click.`);
+      if (holder.parentElement === s.branchCol) me(act === 'slower' ? `Again at ${bpm} BPM.` : 'Again.');
+      practise(def, bpm, holder.parentElement, `${def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click.`);
     }
-  });
-  els.log.addEventListener('submit', e => {
+  }
+  els.log.addEventListener('click', onClick);
+  els.talk.addEventListener('click', onClick);
+  function onSubmit(e) {
     e.preventDefault();
     const input = e.target.querySelector('input');
     const text = input.value.trim();
-    if (text) { input.value = ''; send(text); }
-  });
+    if (!text) return;
+    input.value = '';
+    if (e.target.classList.contains('jam-talkform')) talkSend(text); else send(text);
+  }
+  els.log.addEventListener('submit', onSubmit);
+  els.talk.addEventListener('submit', onSubmit);
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' || $('#panel-jam').hidden || e.target.matches('input, select, textarea, button')) return;
     if (phase === 'idle') { e.preventDefault(); startJam(); } else if (jam) { e.preventDefault(); stopJam(); }
@@ -767,5 +1053,5 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
 
   function stopAll() { stopPlay(); cancelPractice(); }
   function onShow() { if (phase === 'idle' && !els.log.children.length) startScreen(); }
-  window.DrumJam = { onShow, stop: () => { stopPlay(); }, _state: () => ({ phase, session, jam, practice }), _review: (hits) => review(hits, []) };
+  window.DrumJam = { onShow, stop: () => { stopPlay(); }, _state: () => ({ phase, session, jam, practice }), _review: (hits, opts) => review(hits, [], opts), _talk: () => talk };
 })();

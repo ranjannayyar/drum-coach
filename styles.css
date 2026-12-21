@@ -337,3 +337,23 @@ tr.changed td { color: var(--accent); }
 .jam-meter div { height: 100%; }
 .jam-loopnote { padding-left: 66px; color: #c9d1d9; margin-top: -4px; }
 .jam-note { padding-left: 2px; }
+
+/* Jam: talk about the whole jam, past jams */
+.jam-talk[hidden] { display: none; }
+.jam-talk { margin-top: 18px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.jam-talkhead { display: flex; gap: 12px; align-items: flex-start; }
+.jam-talkgrooves { display: flex; gap: 8px; flex-wrap: wrap; }
+.jam-tg { display: flex; align-items: baseline; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; text-align: left; max-width: 100%; }
+.jam-tg .jam-gletter { font-size: 18px; }
+.jam-tg.playing { border-color: var(--accent); }
+.jam-talklog .jam-me { max-width: 85%; }
+.jam-talknote { text-align: center; }
+.jam-var { background: var(--bg); }
+.jam-var .var-view { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jam-vbpm { width: 64px; }
+.jam-keep .grow { flex: 1; }
+.jam-keep { align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.jam-past { display: flex; flex-direction: column; gap: 8px; }
+.jam-pastrow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.jam-pastrow .grow { flex: 1; }
+.jam-pastrow:hover { border-color: var(--accent); }
