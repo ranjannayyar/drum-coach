@@ -94,6 +94,9 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
   };
   function renderKeyState() {
     const p = AI.provider(), k = AI.key();
+    const list = AI.geminiModels().slice();
+    if (!list.some(m => m.id === AI.settings.geminiModel)) list.unshift({ id: AI.settings.geminiModel, label: AI.settings.geminiModel });
+    els.model.innerHTML = list.map((m, i) => `<option value="${esc(m.id)}">${esc(m.label)}${AI.settings.geminiList && i === 0 ? ' (best answers)' : ''}</option>`).join('');
     els.provider.value = p; els.model.value = AI.settings.geminiModel; els.modelRow.hidden = p !== 'gemini';
     els.keyHelp.innerHTML = KEY_HELP[p] + ' The key is kept only in this browser on this Mac.';
     els.noKey.hidden = !!k;
@@ -101,7 +104,10 @@ Rules for groove blocks: valid JSON on one line. stepsPerBeat is 2 (8ths), 3 (tr
     els.keyStatus.textContent = k ? `${p === 'gemini' ? 'Gemini' : 'Anthropic'} key saved in this browser (ends …${k.slice(-4)}).` : `No ${p === 'gemini' ? 'Gemini' : 'Anthropic'} key saved yet.`;
     els.send.disabled = !k || busy; els.buildBtn.disabled = !k || busy;
   }
-  els.settingsBtn.addEventListener('click', () => { els.settings.hidden = !els.settings.hidden; });
+  els.settingsBtn.addEventListener('click', () => {
+    els.settings.hidden = !els.settings.hidden;
+    if (!els.settings.hidden && AI.provider() === 'gemini') AI.refreshGeminiModels().then(renderKeyState);
+  });
   els.provider.addEventListener('change', () => { AI.set({ provider: els.provider.value }); renderKeyState(); });
   els.model.addEventListener('change', () => { AI.set({ geminiModel: els.model.value }); renderKeyState(); });
   els.keySave.addEventListener('click', () => {
