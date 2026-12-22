@@ -365,3 +365,5 @@ tr.changed td { color: var(--accent); }
 .jam-pastrow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
 .jam-pastrow .grow { flex: 1; }
 .jam-pastrow:hover { border-color: var(--accent); }
+.jam-part { display: flex; flex-direction: column; gap: 14px; }
+.jam-part + .jam-part { border-top: 1px dashed var(--line); padding-top: 18px; }
