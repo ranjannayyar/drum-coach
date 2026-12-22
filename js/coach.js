@@ -442,7 +442,7 @@ Rules:
       const sameKind = v.groove.stepsPerBeat % summary.groove.stepsPerBeat === 0;
       const g = mine ? (sameKind ? reshape(summary.groove, v.groove.stepsPerBeat, v.groove.bars) : summary.groove) : v.groove;
       if (mine) { card.querySelector('[data-view=before]').click(); } else { card.querySelector('[data-view=after]').click(); }
-      startLoop(g, bpm, click, act, mine && !sameKind ? document.createElement('div') : card.querySelector(mine ? '[data-before]' : '[data-after]'));
+      startLoop(g, bpm, click, act, card.querySelector(mine ? '[data-before]' : '[data-after]'));
     } else if (act.dataset.act === 'along') {
       stopLoop();
       window.DrumRecorder.playAlong({ groove: v.groove, bpm, loops: 4, mute: Object.keys(v.groove.tracks) });
@@ -485,7 +485,9 @@ Rules:
     if (!loop) return;
     const el = A.get().currentTime - loop.start;
     if (el >= 0) {
-      const step = Math.floor((el % loop.loopSec) / loop.stepSec);
+      // The grid may show the pattern on another grid (yours moved onto triplets): place by time.
+      const n = loop.gridEl.querySelectorAll('.gcount[data-step]').length || Math.round(loop.loopSec / loop.stepSec);
+      const step = Math.floor(((el % loop.loopSec) / loop.loopSec) * n);
       loop.gridEl.querySelectorAll('.now').forEach(x => x.classList.remove('now'));
       loop.gridEl.querySelectorAll(`[data-step="${step}"]`).forEach(x => x.classList.add('now'));
     }

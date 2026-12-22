@@ -411,9 +411,13 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     const s = g.part || session;
     if (player && player.btn === btn) { stopPlay(); return; }
     const { events, durMs } = typicalEvents(s.take, s.tr, g, s.toTake);
-    // Your own timing: the playhead moves at the speed you played this stretch.
-    const steps = G.steps(g.def);
-    if (events.length) playEvents(btn, events, durMs, { where: btn.closest('.jam-var') || gridsNear(btn), stepMs: durMs / 2 / steps, steps });
+    // Your own timing: the playhead moves at the speed you played this stretch. On a card whose
+    // Yours view is moved onto another grid (e.g. triplets for a swing version), it follows that grid.
+    const card = btn.closest('.jam-var'), tv = card && talk ? talk.vars[Number(card.dataset.vi)] : null;
+    if (card) { const yb = card.querySelector('[data-view=before]'); if (yb) yb.click(); }
+    const steps = tv && tv.base ? G.steps(tv.base) : G.steps(g.def);
+    const perUnit = tv && tv.base ? steps / Math.max(1, tv.base.bars / g.def.bars) : steps; // steps in one pass of yours
+    if (events.length) playEvents(btn, events, durMs, { where: card || gridsNear(btn), stepMs: durMs / 2 / perUnit, steps });
   }
   // Your own most typical stretch of a groove (a bar, 2 bars or a 3-beat cycle),
   // twice, with your real timing and dynamics.
