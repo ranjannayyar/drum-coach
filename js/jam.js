@@ -526,7 +526,7 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   const TALK_RULES = `You are now chatting with the player after this jam. Its grooves are named by letter (A, B, C…) across the whole jam. Answer questions about any of them, by letter.
 When the player asks you to change a groove, make a new version of it, or suggest a groove, include each groove you suggest as a fenced block, exactly like this (one block per groove, at most 3):
 \`\`\`groove
-{"name":"Short name","basedOn":"C","change":"What changed, by count","why":"What it teaches, one sentence","beatsPerBar":4,"stepsPerBeat":4,"bars":1,"practiceBpm":90,"dropped":[],"tracks":{"hihat":"x.x.x.x.x.x.x.x.","snare_rim":"....x.......x...","kick":"x.......x......."}}
+{"name":"Short name","basedOn":"C","inspiredBy":"R2","borrowed":"What you took from R2, a few words","change":"What changed, by count","why":"What it teaches, one sentence","beatsPerBar":4,"stepsPerBeat":4,"bars":1,"practiceBpm":90,"dropped":[],"tracks":{"hihat":"x.x.x.x.x.x.x.x.","snare_rim":"....x.......x...","kick":"x.......x......."}}
 \`\`\`
 Rules for groove blocks:
 - basedOn is the letter of the player's groove it starts from ("" for a brand-new groove). Start from that groove's tracks as given in THE JAM and change only what was asked.
@@ -535,6 +535,8 @@ Rules for groove blocks:
 - Each track string has exactly stepsPerBeat × beatsPerBar × bars characters, no spaces: x hit, X accent, g ghost, . rest; hihat may also use o open, O accented open, h half-open. Use stepsPerBeat 3 for swing, shuffle or triplet feels (a straight "&" becomes the third triplet), 4 for 16ths, 2 for 8ths.
 - Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride.
 - practiceBpm: a tempo they can play it cleanly at first (at or a little below the groove's tempo).
+- When the player asks for a style or feel (funky, jazzy, latin, swung, busier…), make it clearly audible: jazzy or swung usually means a triplet/swing feel (stepsPerBeat 3) and often ghost notes or a ride/hi-hat jazz pattern; funky usually means 16th ghost notes on the snare and syncopated kick. Don't just add one note.
+- The app may attach REFERENCE GROOVES (R1, R2…): real grooves from Google's Groove MIDI Dataset, picked for this request. Borrow concrete ideas from them where they fit (where the ghost notes sit, the kick pattern, the hi-hat or ride figure), adapted to the player's groove and its length (the references are single 4/4 bars), and name the one you used in inspiredBy with what you took in borrowed. Use "" if you used none.
 - The app shows each block as a playable card next to their groove, so don't spell the pattern out again in your text.
 If it isn't clear which groove they mean, ask. Keep your text short (under 100 words). Plain text; **bold** is fine.`;
 
@@ -559,22 +561,28 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
     if (!log) return;
     talk.vars = [];
     log.innerHTML = '';
-    talk.msgs.forEach(m => talkBubble(log, m));
+    talk.msgs.forEach((m, k) => talkBubble(log, m, refsBefore(k)));
   }
-  function talkBubble(log, m) {
+  // The reference grooves sent with the question an answer replies to.
+  function refsBefore(k) {
+    for (let j = k - 1; j >= 0; j--) if (talk.msgs[j].role === 'user') return talk.msgs[j].refs || [];
+    return [];
+  }
+  function talkBubble(log, m, refs) {
     const d = document.createElement('div');
     if (m.role === 'user') { d.className = 'jam-me'; d.textContent = m.shown || m.texts[0]; log.appendChild(d); return d; }
     if (m.role === 'note') { d.className = 'jam-talknote muted small'; d.textContent = m.text; log.appendChild(d); return d; }
     d.className = 'jam-bubble';
     d.innerHTML = fmt(stripBlocks(m.text || ''));
     log.appendChild(d);
-    talkCards(log, m.text || '');
+    talkCards(log, m.text || '', refs || []);
     return d;
   }
+  const GROOVE_ASK = /variation|version|groove|pattern|beat|rhythm|style|feel|swing|shuffle|syncopat|jazz|funk|soul|hip.?hop|rock|latin|reggae|afro|gospel|country|blues|samba|bossa|ride|hi.?hat|kick|ghost|fill|make|change|add|busier|simpler|harder|easier|inspired|like a/i;
   const BLOCK = /```groove\s*([\s\S]*?)(```|$)/g;
   const stripBlocks = t => t.replace(BLOCK, '').replace(/\n{3,}/g, '\n\n').trim();
   const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  function talkCards(log, text) {
+  function talkCards(log, text, refs) {
     let m; const bad = [];
     BLOCK.lastIndex = 0;
     while ((m = BLOCK.exec(text))) {
@@ -584,6 +592,9 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
       const made = makeVar(v, talk.vars.length, g, g ? `Change to jam groove ${g.letter}` : 'From the jam chat');
       if (!made) { bad.push(`"${v.name || 'a groove'}" didn't fit the grid`); continue; }
       made.from = g;
+      const rid = String(v.inspiredBy || '').match(/R\s*(\d+)/i);
+      made.ref = rid ? refs.find(r => r.ref === 'R' + rid[1]) || null : null;
+      made.borrowed = made.ref ? String(v.borrowed || '') : '';
       talk.vars.push(made);
       const d = document.createElement('div'); d.className = 'jam-card jam-var'; d.dataset.vi = talk.vars.length - 1;
       d.innerHTML = varCardHTML(made, talk.vars.length - 1);
@@ -598,13 +609,16 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
       ${v.change ? `<div class="small"><b>Change:</b> ${esc(v.change)}</div>` : ''}
       ${v.kept.length ? `<div class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</div>` : ''}
       ${v.why ? `<div class="small muted">${esc(v.why)}</div>` : ''}
-      ${g ? `<div class="var-view"><div class="seg"><button class="seg-btn active" data-act="varview" data-view="after">Variation</button><button class="seg-btn" data-act="varview" data-view="before">Yours (${esc(g.letter)})</button></div>
+      ${v.ref ? `<div class="small ref-line">Borrowed ${v.borrowed ? `<b>${esc(v.borrowed)}</b> ` : ''}from a real ${esc(v.ref.style)} groove (${esc(v.ref.feel)}, ${v.ref.bpm} BPM, ${esc(String(v.ref.drummer).replace('drummer', 'drummer '))}) in Google's Groove MIDI Dataset. See it under <em>Reference</em>.</div>` : ''}
+      ${g || v.ref ? `<div class="var-view"><div class="seg"><button class="seg-btn active" data-act="varview" data-view="after">Variation</button>${g ? `<button class="seg-btn" data-act="varview" data-view="before">Yours (${esc(g.letter)})</button>` : ''}${v.ref ? '<button class="seg-btn" data-act="varview" data-view="ref">Reference</button>' : ''}</div>
         ${v.base ? '<span class="key small"><span class="cellkey added"></span>added <span class="cellkey changed"></span>changed <span class="cellkey removed"></span>removed</span>' : ''}</div>` : ''}
       <div class="ggrid" data-after>${grid(d, v.base ? { base: v.base } : undefined)}</div>
+      ${v.ref ? `<div class="ggrid" data-refgrid hidden>${grid(window.DrumLibrary.asGroove(v.ref))}</div>` : ''}
       ${g ? `<div class="ggrid" data-before hidden>${v.base && d.stepsPerBeat !== g.groove.stepsPerBeat ? `<div class="muted small">Yours, moved onto this ${d.stepsPerBeat === 3 ? 'triplet ' : ''}grid to compare. ▶ Play yours plays it as you played it.</div>` : ''}${grid(v.base || g.def)}</div>` : ''}
       <div class="jam-actions">
         <button class="small-btn" data-act="tvplay" data-i="${i}">▶ Play variation</button>
         ${g ? `<button class="small-btn" data-act="tvyours" data-i="${i}">▶ Play yours</button>` : ''}
+        ${v.ref ? `<button class="small-btn" data-act="tvref" data-i="${i}">▶ Play reference</button>` : ''}
         <label class="small">Tempo <input type="number" class="jam-vbpm" min="30" max="260" value="${d.bpm}"> BPM</label>
         <button class="small-btn primary" data-act="tvpractise" data-i="${i}">● Play along & score it</button>
         <button class="small-btn" data-act="tvsave" data-i="${i}">Save to Grooves</button>
@@ -640,7 +654,14 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
       texts.push(`[App note: bar by bar, what the player played in groove ${l} (same notation; timing spread per bar against their own pulse${talk.parts.length > 1 ? `; bars of part ${g.part.partNo}` : ''}):\n${barDetail(g)}]`);
       talk.detail.push(l);
     });
-    const um = { role: 'user', texts, shown: text };
+    // Real grooves from the library for requests about grooves, styles or feel (as Build on this does).
+    let refs = [];
+    if (window.DrumLibrary && GROOVE_ASK.test(text)) {
+      const named = lettersIn(text)[0], base = talk.grooves.find(g => g.letter === named) || talk.grooves[0];
+      try { refs = base ? await window.DrumLibrary.find(base.def, text, base.bpm, 4) : []; } catch (e) { refs = []; }
+      if (refs.length) texts.push(`[REFERENCE GROOVES the app picked from the Groove MIDI Dataset for this request (real drummers; inspiration, not a menu):\n${window.DrumLibrary.describe(refs)}]`);
+    }
+    const um = { role: 'user', texts, shown: text, refs: refs.length ? refs : undefined };
     talk.msgs.push(um);
     talkBubble(log, um);
     const b = document.createElement('div'); b.className = 'jam-bubble'; b.textContent = '…'; log.appendChild(b);
@@ -651,7 +672,7 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
       const am = { role: 'assistant', text: r.text || '', raw: r.raw };
       talk.msgs.push(am);
       b.remove();
-      const shown = talkBubble(log, am);
+      const shown = talkBubble(log, am, um.refs || []);
       saveTalk();
       scrollDown(shown);
     } catch (e) {
@@ -1031,9 +1052,11 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     else if (act === 'talkplay') { const g = talk.grooves.find(x => x.letter === btn.dataset.g); if (g) playLoop(btn, g.def, g.bpm); }
     else if (act === 'varview' && card) {
       card.querySelectorAll('[data-act=varview]').forEach(b => b.classList.toggle('active', b === btn));
-      card.querySelector('[data-after]').hidden = btn.dataset.view !== 'after';
-      card.querySelector('[data-before]').hidden = btn.dataset.view !== 'before';
+      card.querySelectorAll('[data-after], [data-before], [data-refgrid]').forEach(el => {
+        el.hidden = !((el.hasAttribute('data-after') && btn.dataset.view === 'after') || (el.hasAttribute('data-before') && btn.dataset.view === 'before') || (el.hasAttribute('data-refgrid') && btn.dataset.view === 'ref'));
+      });
     }
+    else if (act === 'tvref' && tv && tv.ref) { const rd = window.DrumLibrary.asGroove(tv.ref); playLoop(btn, rd, tv.ref.bpm); }
     else if (act === 'tvplay' && tv) playLoop(btn, tv.def, vbpm());
     else if (act === 'tvyours' && tv) playYours(btn, tv.from);
     else if (act === 'tvpractise' && tv) { const bpm = vbpm(); practise(tv.def, bpm, card.parentElement, `${tv.def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`); }
