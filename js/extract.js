@@ -111,18 +111,21 @@
     if (!play) return;
     clearTimeout(play.timer);
     play.bus.disconnect();
+    if (play.ph) play.ph();
     play.btn.textContent = play.label; play.btn.classList.remove('playing');
     play = null;
   }
 
-  async function start(btn, events, durMs) {
+  // def (optional): the groove being played, for a playhead on its grid (`where`: the grid or card).
+  async function start(btn, events, durMs, def, where, stepMs) {
     stop();
     await A.ready();
     const ctx = await A.resume();
     const bus = A.bus('kit');
     const t0 = ctx.currentTime + 0.15;
     events.forEach(e => A.play(e.zone, e.velocity, t0 + e.t / 1000, e.openness || 0, bus));
-    play = { bus, btn, label: btn.textContent, timer: setTimeout(stop, durMs + 600) };
+    play = { bus, btn, label: btn.textContent, timer: setTimeout(stop, durMs + 600),
+      ph: def && where && window.DrumSummary ? window.DrumSummary.playhead(where, t0, (stepMs || 60000 / def.bpm / def.stepsPerBeat) / 1000, G.steps(def), durMs / 1000) : null };
     btn.textContent = '■ Stop'; btn.classList.add('playing');
   }
 
@@ -154,17 +157,17 @@
       ? current.refs[Number(btn.closest('.xcard').dataset.i)][Number(btn.dataset.r)] : null;
     if (btn.dataset.act === 'refplay' && ref) {
       const loops = 4, bpm = g.groove.bpm;
-      start(btn, G.events(ref, { bpm, loops }), (60000 / bpm) * ref.beatsPerBar * ref.bars * loops);
+      start(btn, G.events(ref, { bpm, loops }), (60000 / bpm) * ref.beatsPerBar * ref.bars * loops, ref, btn.closest('.xsim-item'), 60000 / bpm / ref.stepsPerBeat);
     } else if (btn.dataset.act === 'refsave' && ref) {
       G.addUserGroove(Object.assign({}, ref, { id: 'lib-' + ref.id }));
       btn.textContent = 'Saved'; btn.disabled = true;
     } else if (btn.dataset.act === 'essence') {
       const loops = 4;
       const def = g.groove;
-      start(btn, G.events(def, { bpm: def.bpm, loops }), (60000 / def.bpm) * def.beatsPerBar * def.bars * loops);
+      start(btn, G.events(def, { bpm: def.bpm, loops }), (60000 / def.bpm) * def.beatsPerBar * def.bars * loops, def, btn.closest('.xcard').querySelector('.ggrid'));
     } else if (btn.dataset.act === 'yours') {
       const { events, durMs } = yourEvents(g);
-      if (events.length) start(btn, events, durMs);
+      if (events.length) start(btn, events, durMs, g.groove, btn.closest('.xcard').querySelector('.ggrid'), durMs / 2 / G.steps(g.groove));
     } else if (btn.dataset.act === 'save') {
       const when = new Date(current.take.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       G.addUserGroove(Object.assign({}, g.groove, {

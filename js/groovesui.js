@@ -66,7 +66,7 @@
   }
   function stopRef() {
     if (!refPlay) return;
-    clearTimeout(refPlay.timer); refPlay.bus.disconnect();
+    clearTimeout(refPlay.timer); refPlay.bus.disconnect(); if (refPlay.ph) refPlay.ph();
     refPlay.btn.textContent = '▶ Play'; refPlay.btn.classList.remove('playing');
     refPlay = null;
   }
@@ -77,7 +77,9 @@
     const bpm = Math.max(30, Math.min(260, Number(els.bpm.value) || rg.bpm));
     const loops = 4, bus = A.bus('kit'), t0 = ctx.currentTime + 0.15;
     G.events(rg, { bpm, loops }).forEach(e => A.play(e.zone, e.velocity, t0 + e.t / 1000, e.openness || 0, bus));
-    refPlay = { bus, btn, timer: setTimeout(stopRef, (60000 / bpm) * rg.beatsPerBar * rg.bars * loops + 600) };
+    const durSec = (60 / bpm) * rg.beatsPerBar * rg.bars * loops;
+    refPlay = { bus, btn, timer: setTimeout(stopRef, durSec * 1000 + 600),
+      ph: window.DrumSummary ? window.DrumSummary.playhead(btn.closest('.xcard'), t0, 60 / bpm / rg.stepsPerBeat, G.steps(rg), durSec) : null };
     btn.textContent = '■ Stop'; btn.classList.add('playing');
   }
   els.similar.addEventListener('click', e => {

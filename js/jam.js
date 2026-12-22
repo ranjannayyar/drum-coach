@@ -15,7 +15,7 @@
   const EN = window.DrumEngine;
   const KM = window.DrumKitMap;
   const $ = s => document.querySelector(s);
-  const els = { trail: $('#jam-trail'), log: $('#jam-log'), talk: $('#jam-talk') };
+  const els = { trail: $('#jam-trail'), log: $('#jam-log'), talk: $('#jam-talk'), side: $('#jam-side') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const COLOURS = ['#58a6ff', '#ffb020', '#3fb950', '#d2a8ff', '#ff7b72', '#39c5cf', '#e3b341', '#f778ba'];
   const HISTORY = 'drumcoach.jams.v1';
@@ -66,7 +66,8 @@
       : `Round ${round}. Same deal: just play. When you stop, I'll compare it with the last round.`);
     const box = more(els.log, `<button class="jam-big" data-act="start">Start jamming</button>
       <div class="muted small">No click · no tempo · just play. Press Stop (or the space bar) when you're done.${prev && round === 1 ? ` Your last jam was ${esc(prev.when)}.` : ''}</div>`, 'jam-start');
-    const past = pastJamsHTML() + replayHTML();
+    const past = replayHTML();
+    renderSide();
     // (Past jams first, then any other take.)
     if (past) more(els.log, past, 'jam-card');
     box.querySelector('[data-act=start]').focus();
@@ -375,22 +376,28 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   function stopPlay() {
     if (!player) return;
     clearTimeout(player.timer);
+    if (player.ph) player.ph();
     player.bus.disconnect(); if (player.clicks) player.clicks.disconnect();
     if (player.btn) { player.btn.textContent = player.label; player.btn.classList.remove('playing'); }
     player = null;
   }
-  async function playEvents(btn, events, durMs) {
+  // ph (optional): { where, stepMs, steps } to show a playhead on the groove's grid while it plays.
+  async function playEvents(btn, events, durMs, ph) {
     stopPlay();
     await A.ready();
     const ctx = await A.resume();
     const bus = A.bus('kit'), t0 = ctx.currentTime + 0.15;
     events.forEach(e => A.play(e.zone, e.velocity, t0 + e.t / 1000, e.openness || 0, bus));
-    player = { bus, btn, label: btn ? btn.textContent : '', timer: setTimeout(stopPlay, durMs + 600) };
+    player = { bus, btn, label: btn ? btn.textContent : '', timer: setTimeout(stopPlay, durMs + 600),
+      ph: ph && ph.where && window.DrumSummary ? window.DrumSummary.playhead(ph.where, t0, ph.stepMs / 1000, ph.steps, durMs / 1000) : null };
     if (btn) { btn.textContent = '■ Stop'; btn.classList.add('playing'); }
   }
-  function playLoop(btn, def, bpm, loops = 4) {
+  // The grids that belong with a play button: its card (or the selected-groove panel).
+  const gridsNear = btn => (btn && btn.closest('.jam-var, .jam-card, .jam-sel')) || null;
+  function playLoop(btn, def, bpm, loops = 4, where) {
     if (player && player.btn === btn) { stopPlay(); return; }
-    playEvents(btn, G.events(def, { bpm, loops }), (60000 / bpm) * def.beatsPerBar * def.bars * loops);
+    playEvents(btn, G.events(def, { bpm, loops }), (60000 / bpm) * def.beatsPerBar * def.bars * loops,
+      { where: where || gridsNear(btn), stepMs: 60000 / bpm / def.stepsPerBeat, steps: G.steps(def) });
   }
   function playJamFrom(btn, bar) {
     const s = session;
@@ -404,7 +411,9 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
     const s = g.part || session;
     if (player && player.btn === btn) { stopPlay(); return; }
     const { events, durMs } = typicalEvents(s.take, s.tr, g, s.toTake);
-    if (events.length) playEvents(btn, events, durMs);
+    // Your own timing: the playhead moves at the speed you played this stretch.
+    const steps = G.steps(g.def);
+    if (events.length) playEvents(btn, events, durMs, { where: btn.closest('.jam-var') || gridsNear(btn), stepMs: durMs / 2 / steps, steps });
   }
   // Your own most typical stretch of a groove (a bar, 2 bars or a 3-beat cycle),
   // twice, with your real timing and dynamics.
@@ -424,7 +433,7 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   // ---------- practice loop with feedback (used by all three branches) ----------
   // Count-in, then `loops` passes of the groove with the click; you play all of it.
   // After the last pass, each pass is scored like a play-along take.
-  async function practise(def, bpm, col, intro) {
+  async function practise(def, bpm, col, intro, where) {
     if (practice) return;
     stopPlay();
     if (window.DrumRecorder && window.DrumRecorder.isBusy()) { more(col, 'The Record tab is recording right now. Stop it first.', 'jam-bubble'); return; }
@@ -438,7 +447,8 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
       <div class="jam-pstatus"><b>Count-in…</b> <button class="small-btn" data-act="cancelpractice">Cancel</button></div><div class="jam-loops"></div>`, 'jam-card');
     scrollDown(box);
     practice = { def, bpm, loops, hits: [], zeroPerf: A.heardAt(zeroAudio), recording: true, clicks, box, col,
-      loopMs: loopBeats * beatSec * 1000 };
+      loopMs: loopBeats * beatSec * 1000,
+      ph: where && window.DrumSummary ? window.DrumSummary.playhead(where, zeroAudio, beatSec / def.stepsPerBeat, G.steps(def), loops * loopBeats * beatSec) : null };
     const tick = () => {
       if (!practice) return;
       const now = performance.now() - practice.zeroPerf;
@@ -451,13 +461,13 @@ ${s.prev ? `Previous round: ${s.prev.grooves} grooves, tightest ±${s.prev.tight
   }
   function cancelPractice() {
     if (!practice) return;
-    cancelAnimationFrame(practice.raf); practice.clicks.disconnect();
+    cancelAnimationFrame(practice.raf); practice.clicks.disconnect(); if (practice.ph) practice.ph();
     practice.box.querySelector('.jam-pstatus').innerHTML = '<span class="muted">Cancelled.</span>';
     practice = null;
   }
   function finishPractice() {
     const p = practice; practice = null;
-    cancelAnimationFrame(p.raf); p.clicks.disconnect();
+    cancelAnimationFrame(p.raf); p.clicks.disconnect(); if (p.ph) p.ph();
     const def = p.def, stepMs = 60000 / p.bpm / def.stepsPerBeat, lat = latency();
     const info = { id: def.id, name: def.name, loops: 1, mute: [], def };
     const perLoop = [];
@@ -693,28 +703,30 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
     list.unshift(entry);
     list = list.slice(0, 20);
     for (let k = 0; k < 3; k++) {
-      try { localStorage.setItem(TALKS, JSON.stringify(list)); return; } catch (e) {
+      try { localStorage.setItem(TALKS, JSON.stringify(list)); renderSide(); return; } catch (e) {
         // Too big: drop the provider's raw replies (only needed to carry on smoothly), then old jams.
         if (k === 0) list.forEach((t, i) => { if (i) t.msgs = t.msgs.map(m => Object.assign({}, m, { raw: undefined })); });
         else list = list.slice(0, 5);
       }
     }
   }
-  // Saved chats, plus jams played before chats were saved (or never chatted about).
-  function pastJamsHTML() {
+  // Past jams, in the sidebar: saved chats, plus jams played before chats were saved.
+  function renderSide() {
+    if (!els.side) return;
     const saved = talks();
     const inChats = new Set(saved.flatMap(t => t.takeIds));
     const older = (window.DrumRecorder ? window.DrumRecorder.takes() : []).filter(t => t.jam && !inChats.has(t.id))
       .map(t => ({ take: t, at: Number(t.id) || 0 }));
-    const rows = saved.map(t => ({ talk: t, at: Number(t.id) || 0 })).concat(older).sort((a, b) => b.at - a.at).slice(0, 8);
-    if (!rows.length) return '';
+    const rows = saved.map(t => ({ talk: t, at: Number(t.id) || 0 })).concat(older).sort((a, b) => b.at - a.at).slice(0, 40);
     const len = t => mmss((Math.max(...t.hits.map(h => h.t)) - Math.min(...t.hits.map(h => h.t))) / 1000);
-    return `<div class="jam-past"><div class="muted small">Past jams <span class="jam-hint">(open one to listen back, chat about it and keep jamming)</span></div>
-      ${rows.map(r => {
-        if (r.take) return `<button class="jam-pastrow" data-act="replaytake" data-id="${esc(r.take.id)}"><b>${esc(whenText(r.take))}</b><span class="muted small">${len(r.take)} · no chat yet</span><span class="grow"></span><span class="small">Open ›</span></button>`;
+    const cur = talk ? talk.id : null;
+    els.side.innerHTML = `<button class="jam-pastrow jam-new" data-act="newjam">+ New jam</button><h3>Past jams</h3>
+      ${rows.length ? rows.map(r => {
+        if (r.take) return `<button class="jam-pastrow${r.take.id === cur ? ' on' : ''}" data-act="replaytake" data-id="${esc(r.take.id)}"><b>${esc(whenText(r.take))}</b><span class="muted small">${len(r.take)} · no chat yet</span></button>`;
         const t = r.talk, n = t.msgs.filter(m => m.role === 'user').length;
-        return `<button class="jam-pastrow" data-act="openjam" data-id="${esc(t.id)}">
-        <b>${esc(t.when)}</b><span class="muted small">${t.grooves} groove${t.grooves === 1 ? '' : 's'}${t.takeIds.length > 1 ? ` · ${t.takeIds.length} parts` : ''}${n ? ` · ${n} message${n === 1 ? '' : 's'}` : ''}${t.words && t.words[0] ? ` · ${esc(t.words[0])}` : ''}</span><span class="grow"></span><span class="small">Open ›</span></button>`; }).join('')}</div>`;
+        return `<button class="jam-pastrow${t.id === cur ? ' on' : ''}" data-act="openjam" data-id="${esc(t.id)}"><b>${esc(t.when)}</b>
+          <span class="muted small">${t.grooves} groove${t.grooves === 1 ? '' : 's'}${t.takeIds.length > 1 ? ` · ${t.takeIds.length} parts` : ''}${n ? ` · ${n} message${n === 1 ? '' : 's'}` : ''}</span></button>`; }).join('')
+        : '<div class="muted small">Your jams will show up here.</div>'}`;
   }
   // Any saved take (a jam or a Record tab take) run through the review as if just played.
   function replayHTML() {
@@ -747,7 +759,8 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
     talk.id = t.id; talk.when = t.when; talk.msgs = t.msgs || []; talk.detail = t.detail || [];
     if (takes.length < t.takeIds.length) talkNote(`${t.takeIds.length - takes.length} part of this jam is no longer saved, so its grooves are missing.`);
     showTalk();
-    els.talk.scrollIntoView({ block: 'start' });
+    renderSide();
+    window.scrollTo(0, 0);
   }
 
   // ---------- 3a. Stretch it ----------
@@ -904,7 +917,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
   async function chip(k) {
     const s = session, g = s.sel, col = s.chatBox;
     s.asked.add(k);
-    if (k === 'loop') { me('Loop it with feedback.'); s.chips.remove(); practise(g.def, g.bpm, s.branchCol, `Groove ${g.letter} at ${g.bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`); return; }
+    if (k === 'loop') { me('Loop it with feedback.'); s.chips.remove(); practise(g.def, g.bpm, s.branchCol, `Groove ${g.letter} at ${g.bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`, s.branchCol.querySelector('.jam-card')); return; }
     const q = k === 'best' ? 'Which bar was my best?' : 'What was loosest?';
     const d = document.createElement('div'); d.className = 'jam-me'; d.textContent = q; col.appendChild(d);
     let a;
@@ -1038,6 +1051,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
   }
 
   // ---------- events ----------
+  els.side.addEventListener('click', e => onClick(e));
   function onClick(e) {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
@@ -1046,9 +1060,10 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     const vbpm = () => Math.max(30, Math.min(260, Number(card.querySelector('.jam-vbpm').value) || tv.def.bpm));
     if (act === 'start') startJam();
     else if (act === 'keepjam') startJam(true);
-    else if (act === 'openjam') openJam(btn.dataset.id);
+    else if (act === 'newjam') { if (jam || practice) return; round++; startScreen(); window.scrollTo(0, 0); }
+    else if (act === 'openjam') { if (!jam && !practice) openJam(btn.dataset.id); }
     else if (act === 'replay') replay($('#jam-replay').value);
-    else if (act === 'replaytake') replay(btn.dataset.id);
+    else if (act === 'replaytake') { if (!jam && !practice) { replay(btn.dataset.id); window.scrollTo(0, 0); } }
     else if (act === 'talkplay') { const g = talk.grooves.find(x => x.letter === btn.dataset.g); if (g) playLoop(btn, g.def, g.bpm); }
     else if (act === 'varview' && card) {
       card.querySelectorAll('[data-act=varview]').forEach(b => b.classList.toggle('active', b === btn));
@@ -1059,7 +1074,7 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     else if (act === 'tvref' && tv && tv.ref) { const rd = window.DrumLibrary.asGroove(tv.ref); playLoop(btn, rd, tv.ref.bpm); }
     else if (act === 'tvplay' && tv) playLoop(btn, tv.def, vbpm());
     else if (act === 'tvyours' && tv) playYours(btn, tv.from);
-    else if (act === 'tvpractise' && tv) { const bpm = vbpm(); practise(tv.def, bpm, card.parentElement, `${tv.def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`); }
+    else if (act === 'tvpractise' && tv) { const bpm = vbpm(); practise(tv.def, bpm, card.parentElement, `${tv.def.name} at ${bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`, card); }
     else if (act === 'tvsave' && tv) { G.addUserGroove(tv.def); btn.textContent = 'Saved'; btn.disabled = true; }
     else if (act === 'stop') stopJam();
     else if (act === 'back') { round++; startScreen(); window.scrollTo(0, 0); }
@@ -1075,10 +1090,10 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     else if (act === 'new') somethingNew();
     else if (act === 'chip') chip(btn.dataset.k);
     else if (act === 'varplay') playLoop(btn, s.vars[i].def, s.vars[i].def.bpm);
-    else if (act === 'varpractise') { me(`Practising: ${s.vars[i].def.name}`); practise(s.vars[i].def, s.vars[i].def.bpm, s.branchCol, `${s.vars[i].def.name} at ${s.vars[i].def.bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`); }
+    else if (act === 'varpractise') { me(`Practising: ${s.vars[i].def.name}`); practise(s.vars[i].def, s.vars[i].def.bpm, s.branchCol, `${s.vars[i].def.name} at ${s.vars[i].def.bpm} BPM: 1 bar count-in, then 4 loops with the click. I'll score each pass.`, btn.closest('.jam-card')); }
     else if (act === 'varsave') { G.addUserGroove(s.vars[i].def); btn.textContent = 'Saved'; btn.disabled = true; }
     else if (act === 'newplay') playLoop(btn, s.fresh[i].def, s.fresh[i].def.bpm);
-    else if (act === 'newtry') { me(`Trying: ${s.fresh[i].title || s.fresh[i].def.name}`); practise(s.fresh[i].def, s.fresh[i].def.bpm, s.branchCol, `${s.fresh[i].title || 'This groove'} at ${s.fresh[i].def.bpm} BPM: listen once with ▶ Play first if it's new. 1 bar count-in, then 4 loops with the click.`); }
+    else if (act === 'newtry') { me(`Trying: ${s.fresh[i].title || s.fresh[i].def.name}`); practise(s.fresh[i].def, s.fresh[i].def.bpm, s.branchCol, `${s.fresh[i].title || 'This groove'} at ${s.fresh[i].def.bpm} BPM: listen once with ▶ Play first if it's new. 1 bar count-in, then 4 loops with the click.`, btn.closest('.jam-card')); }
     else if (act === 'newsave') { G.addUserGroove(Object.assign({}, s.fresh[i].def, { id: 'lib-' + s.fresh[i].src.id })); btn.textContent = 'Saved'; btn.disabled = true; }
     else if (act === 'cancelpractice') cancelPractice();
     else if (act === 'again' || act === 'slower') {
@@ -1106,6 +1121,6 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
   window.DrumMidi.on(onMidi);
 
   function stopAll() { stopPlay(); cancelPractice(); }
-  function onShow() { if (phase === 'idle' && !els.log.children.length) startScreen(); }
+  function onShow() { if (phase === 'idle' && !els.log.children.length) startScreen(); else renderSide(); }
   window.DrumJam = { onShow, stop: () => { stopPlay(); }, _state: () => ({ phase, session, jam, practice }), _review: (hits, opts) => review(hits, [], opts), _talk: () => talk };
 })();

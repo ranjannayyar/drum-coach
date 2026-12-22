@@ -103,5 +103,32 @@
     return html;
   }
 
-  window.DrumSummary = { build, describe, gridHTML, countName, TRACK_ORDER, TRACK_NAME };
+  // Playhead: lights up the step being played in every grid inside `where` (a grid or a card
+  // holding several, e.g. Variation / Yours views) that has `steps` steps. `startAudio` is the
+  // audio-clock time of step 0; the pattern repeats until stop() is called or `durSec` runs out.
+  function playhead(where, startAudio, stepSec, steps, durSec) {
+    const A = window.DrumAudio;
+    if (!where || !A || !A.get() || !(stepSec > 0) || !steps) return () => {};
+    const grids = [...(where.matches && where.matches('.ggrid') ? [where] : []), ...where.querySelectorAll('.ggrid')]
+      .filter(g => g.querySelectorAll('.gcount[data-step]').length === steps);
+    let raf = 0, last = -1, done = false;
+    const clear = () => grids.forEach(g => g.querySelectorAll('.now').forEach(x => x.classList.remove('now')));
+    const tick = () => {
+      if (done) return;
+      const el = A.get().currentTime - startAudio;
+      if (durSec && el > durSec) { stop(); return; }
+      const step = el < 0 ? -1 : Math.floor(el / stepSec) % steps;
+      if (step !== last) {
+        clear();
+        if (step >= 0) grids.forEach(g => g.querySelectorAll(`[data-step="${step}"]`).forEach(x => x.classList.add('now')));
+        last = step;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    function stop() { done = true; cancelAnimationFrame(raf); clear(); }
+    tick();
+    return stop;
+  }
+
+  window.DrumSummary = { build, describe, gridHTML, countName, playhead, TRACK_ORDER, TRACK_NAME };
 })();
