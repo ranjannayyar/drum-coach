@@ -279,7 +279,7 @@ tr.changed td { color: var(--accent); }
 
 /* Jam tab: a conversation with the coach */
 .jam-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
-.jam-wrap { max-width: 860px; width: 100%; margin: 0 auto; padding-bottom: 80px; }
+.jam-wrap { max-width: 1040px; width: 100%; margin: 0 auto; padding-bottom: 80px; }
 .jam-side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .jam-side h3 { margin: 4px 0 2px; font-size: 15px; }
 .jam-side .jam-pastrow { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; }
@@ -367,4 +367,12 @@ tr.changed td { color: var(--accent); }
 .jam-pastrow:hover { border-color: var(--accent); }
 .jam-part { display: flex; flex-direction: column; gap: 14px; }
 .jam-part + .jam-part { border-top: 1px dashed var(--line); padding-top: 18px; }
-.gbar + .gbar { margin-top: 8px; }
+
+.gdense .gcell { height: 22px; }
+.gdense .gcell .hit { width: 9px; height: 9px; }
+.gdense .gcell .hit.accent { width: 12px; height: 12px; }
+.gdense .gcell .hit.ghost { width: 5px; height: 5px; }
+.gdense .glabel { font-size: 12px; }
+.gcell.barline, .gcount.barline { border-left: 2px solid var(--accent); }
+.gbarno { font-size: 11px; color: var(--muted); padding-left: 4px; border-left: 2px solid transparent; }
+.gbarno + .gbarno { border-left-color: var(--accent); }

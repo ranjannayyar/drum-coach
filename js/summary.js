@@ -77,25 +77,19 @@
   }
 
   // HTML step grid for a groove. `base` (optional) marks the cells that differ from it.
-  function gridHTML(g, opts = {}) {
-    // Long grooves (more than 2 bars, or wider than about 32 steps over several bars) are shown
-    // one bar under the other, so they read like a page; steps keep their place in the groove.
-    const n = G.steps(g), perBar = g.stepsPerBeat * g.beatsPerBar;
-    if (g.bars > 1 && (g.bars > 2 || n > 32)) {
-      const cut = (t, b) => (t ? G.clean(t).slice(b * perBar, (b + 1) * perBar) : t);
-      const part = (x, b) => x && Object.assign({}, x, { bars: 1, tracks: Object.fromEntries(Object.entries(x.tracks).map(([k, v]) => [k, cut(v, b)])) });
-      return Array.from({ length: g.bars }, (_, b) => `<div class="gbar"><div class="muted small">Bar ${b + 1}</div>${gridOne(part(g, b), Object.assign({}, opts, { base: part(opts.base, b) }), b * perBar)}</div>`).join('');
-    }
-    return gridOne(g, opts, 0);
-  }
+  // Long grooves (more than 32 steps, e.g. a 6-bar phrase) are drawn as one continuous strip:
+  // narrower steps, a stronger line at each bar and a bar-number row, so they read left to right.
+  function gridHTML(g, opts = {}) { return gridOne(g, opts, 0); }
   function gridOne(g, { mute = new Set(), base = null } = {}, offset = 0) {
-    const n = G.steps(g);
+    const n = G.steps(g), perBar = g.stepsPerBeat * g.beatsPerBar, dense = n > 32;
     const tracks = TRACK_ORDER.filter(t => g.tracks[t] || (base && base.tracks[t]));
     const counts = COUNT[g.stepsPerBeat] || [];
-    const cols = `90px repeat(${n}, minmax(18px, 1fr))`;
-    let html = `<div class="ggrid-row count" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: n }, (_, i) => {
+    const cols = dense ? `70px repeat(${n}, minmax(11px, 1fr))` : `90px repeat(${n}, minmax(18px, 1fr))`;
+    const barStart = i => i > 0 && i % perBar === 0 && g.bars > 1 ? ' barline' : '';
+    let html = dense && g.bars > 1 ? `<div class="ggrid-row gbars" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: g.bars }, (_, b) => `<div class="gbarno" style="grid-column:span ${perBar}">Bar ${b + 1}</div>`).join('')}</div>` : '';
+    html += `<div class="ggrid-row count" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: n }, (_, i) => {
       const sub = i % g.stepsPerBeat, beat = Math.floor(i / g.stepsPerBeat) % g.beatsPerBar + 1;
-      return `<div class="gcount${sub === 0 ? ' beat' : ''}" data-step="${i + offset}">${sub === 0 ? beat : counts[sub]}</div>`;
+      return `<div class="gcount${sub === 0 ? ' beat' : ''}${barStart(i)}" data-step="${i + offset}">${sub === 0 ? beat : dense ? '' : counts[sub]}</div>`;
     }).join('')}</div>`;
     tracks.forEach(t => {
       const str = G.clean(g.tracks[t] || '.'.repeat(n));
@@ -108,10 +102,10 @@
           const was = b[i] || '.';
           if (was !== ch) diff = ch === '.' || ch === '-' ? ' removed' : was === '.' || was === '-' ? ' added' : ' changed';
         }
-        return `<div class="gcell${i % g.stepsPerBeat === 0 ? ' beat' : ''}${diff}" data-step="${i + offset}"><span class="${cls}${open}"></span></div>`;
+        return `<div class="gcell${i % g.stepsPerBeat === 0 ? ' beat' : ''}${barStart(i)}${diff}" data-step="${i + offset}"><span class="${cls}${open}"></span></div>`;
       }).join('')}</div>`;
     });
-    return html;
+    return dense ? `<div class="gdense">${html}</div>` : html;
   }
 
   // Playhead: lights up the step being played in every grid inside `where` (a grid or a card
