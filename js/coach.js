@@ -359,7 +359,7 @@ Rules:
       const g = v.groove;
       const before = reshape(summary.groove, g.stepsPerBeat, g.bars);
       return `<div class="var-card" data-src="${src}">
-        <div class="var-head"><h4>${esc(g.name)}</h4><span class="muted small">${g.stepsPerBeat === 4 ? '16ths' : g.stepsPerBeat === 3 ? 'triplets' : '8ths'}${g.bars > 1 ? ' · 2 bars' : ''} · start at ${g.bpm} BPM</span></div>
+        <div class="var-head"><h4>${esc(g.name)}</h4><span class="muted small">${g.stepsPerBeat === 4 ? '16ths' : g.stepsPerBeat === 3 ? 'triplets' : '8ths'}${g.bars > 1 ? ` · ${g.bars} bars` : ''} · start at ${g.bpm} BPM</span></div>
         ${v.change ? `<p><strong>Change:</strong> ${esc(v.change)}</p>` : ''}
         ${v.kept && v.kept.length ? `<p class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</p>` : ''}
         ${v.why ? `<p class="muted">${esc(v.why)}</p>` : ''}

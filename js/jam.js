@@ -556,7 +556,7 @@ Rules for groove blocks:
 - Keep every part the player played (each track, rimshots on snare_rim, ghost notes) unless they ask to drop one; then list that track in "dropped".
 - Stay close to what they played unless they ask for something bigger: change ONE thing at a time (one voice, or one idea), keep their instruments (if they played ride, keep the ride; don't swap it for hi-hat), and keep their kick and backbeat. A first suggestion should still sound like their groove.
 - When an [App note] reads a groove on a card's grid, trust that reading over the groove's own grid: the same notes can look like triplets on one grid and 16ths on another.
-- Keep the groove's beatsPerBar and bars (a 3-beat cycle stays 3 beats, a 2-bar phrase stays 2 bars) unless they ask otherwise.
+- Keep the groove's beatsPerBar and bars (a 3-beat cycle stays 3 beats, a 2-bar phrase stays 2 bars) unless they ask otherwise. bars can be 1 to 8 (e.g. a 6-bar version written out in full).
 - Each track string has exactly stepsPerBeat × beatsPerBar × bars characters, no spaces: x hit, X accent, g ghost, . rest; hihat may also use o open, O accented open, h half-open. Use stepsPerBeat 3 for swing, shuffle or triplet feels (a straight "&" becomes the third triplet), 4 for 16ths, 2 for 8ths.
 - Track names: hihat, hh_pedal, snare, snare_rim, kick, tom1, tom2, tom4, crash1, crash2, ride.
 - practiceBpm: a tempo they can play it cleanly at first (at or a little below the groove's tempo).
@@ -639,7 +639,7 @@ If it isn't clear which groove they mean, ask. Keep your text short (under 100 w
   function varCardHTML(v, i) {
     const d = v.def, g = v.from;
     const grain = d.stepsPerBeat === 4 ? '16ths' : d.stepsPerBeat === 3 ? 'triplets' : '8ths';
-    return `<div class="jam-selhead"><b>${esc(d.name)}</b> <span class="muted small">· ${g ? `from groove ${esc(g.letter)} · ` : ''}${grain}${d.bars > 1 ? ' · 2 bars' : ''}${d.beatsPerBar !== 4 ? ` · ${d.beatsPerBar}-beat cycle` : ''}</span></div>
+    return `<div class="jam-selhead"><b>${esc(d.name)}</b> <span class="muted small">· ${g ? `from groove ${esc(g.letter)} · ` : ''}${grain}${d.bars > 1 ? ` · ${d.bars} bars` : ''}${d.beatsPerBar !== 4 ? (d.bars > 1 ? ` · ${d.beatsPerBar} beats per bar` : ` · ${d.beatsPerBar}-beat cycle`) : ''}</span></div>
       ${v.change ? `<div class="small"><b>Change:</b> ${esc(v.change)}</div>` : ''}
       ${v.kept.length ? `<div class="small muted">The coach left out your ${esc(v.kept.join(' and '))}, so I put ${v.kept.length > 1 ? 'them' : 'it'} back as you played ${v.kept.length > 1 ? 'them' : 'it'}.</div>` : ''}
       ${v.why ? `<div class="small muted">${esc(v.why)}</div>` : ''}
@@ -956,9 +956,19 @@ ${refs.length ? `Ideas from real drummers (Groove MIDI Dataset) you may borrow f
     const own = g ? g.groove : null;
     const def = G.normalise({ id: `jamvar-${(g && g.part ? g.part : session).take.id}-${Date.now()}-${i}`, name: v.name || `Variation ${i + 1}`, style: style || (g ? `Stretch of jam groove ${g.letter}` : 'From your jam'),
       bpm: Math.max(30, Math.min(260, Number(v.practiceBpm) || (g ? g.bpm : 90))), beatsPerBar: Number(v.beatsPerBar) || (own && own.beatsPerBar) || 4,
-      stepsPerBeat: [2, 3, 4].includes(Number(v.stepsPerBeat)) ? Number(v.stepsPerBeat) : 4, bars: Number(v.bars) === 2 ? 2 : 1, level: 0, focus: v.change || '', tracks });
-    // (A variation of a 3-beat cycle may come back as a 4/4 bar.)
-    if (G.validate(def).length && def.beatsPerBar !== 4) def.beatsPerBar = 4;
+      stepsPerBeat: [2, 3, 4].includes(Number(v.stepsPerBeat)) ? Number(v.stepsPerBeat) : 4, bars: Math.max(1, Math.min(8, Math.round(Number(v.bars)) || 1)), level: 0, focus: v.change || '', tracks });
+    // If the lengths don't fit what it says, go by the track length: the number of bars
+    // (a 6-bar version), then a 3-beat cycle that came back as 4/4 bars.
+    if (G.validate(def).length) {
+      const len = Math.max(...Object.values(def.tracks).map(t => G.clean(t).length));
+      for (const bpb of [def.beatsPerBar, 4, 3]) {
+        const bars = len / (def.stepsPerBeat * bpb);
+        if (Number.isInteger(bars) && bars >= 1 && bars <= 8) {
+          const d = Object.assign({}, def, { beatsPerBar: bpb, bars });
+          if (!G.validate(d).length) { Object.assign(def, d); break; }
+        }
+      }
+    }
     if (G.validate(def).length) return null;
     // His groove on the variation's grid (8ths to 16ths, straight to triplets, 1 bar to 2).
     const base = own && def.beatsPerBar === own.beatsPerBar && def.bars % own.bars === 0 ? Object.assign({}, g.def, reshape(own, def.stepsPerBeat, def.bars)) : null;

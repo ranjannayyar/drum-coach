@@ -77,14 +77,25 @@
   }
 
   // HTML step grid for a groove. `base` (optional) marks the cells that differ from it.
-  function gridHTML(g, { mute = new Set(), base = null } = {}) {
+  function gridHTML(g, opts = {}) {
+    // Long grooves (more than 2 bars, or wider than about 32 steps over several bars) are shown
+    // one bar under the other, so they read like a page; steps keep their place in the groove.
+    const n = G.steps(g), perBar = g.stepsPerBeat * g.beatsPerBar;
+    if (g.bars > 1 && (g.bars > 2 || n > 32)) {
+      const cut = (t, b) => (t ? G.clean(t).slice(b * perBar, (b + 1) * perBar) : t);
+      const part = (x, b) => x && Object.assign({}, x, { bars: 1, tracks: Object.fromEntries(Object.entries(x.tracks).map(([k, v]) => [k, cut(v, b)])) });
+      return Array.from({ length: g.bars }, (_, b) => `<div class="gbar"><div class="muted small">Bar ${b + 1}</div>${gridOne(part(g, b), Object.assign({}, opts, { base: part(opts.base, b) }), b * perBar)}</div>`).join('');
+    }
+    return gridOne(g, opts, 0);
+  }
+  function gridOne(g, { mute = new Set(), base = null } = {}, offset = 0) {
     const n = G.steps(g);
     const tracks = TRACK_ORDER.filter(t => g.tracks[t] || (base && base.tracks[t]));
     const counts = COUNT[g.stepsPerBeat] || [];
     const cols = `90px repeat(${n}, minmax(18px, 1fr))`;
     let html = `<div class="ggrid-row count" style="grid-template-columns:${cols}"><div></div>${Array.from({ length: n }, (_, i) => {
       const sub = i % g.stepsPerBeat, beat = Math.floor(i / g.stepsPerBeat) % g.beatsPerBar + 1;
-      return `<div class="gcount${sub === 0 ? ' beat' : ''}" data-step="${i}">${sub === 0 ? beat : counts[sub]}</div>`;
+      return `<div class="gcount${sub === 0 ? ' beat' : ''}" data-step="${i + offset}">${sub === 0 ? beat : counts[sub]}</div>`;
     }).join('')}</div>`;
     tracks.forEach(t => {
       const str = G.clean(g.tracks[t] || '.'.repeat(n));
@@ -97,7 +108,7 @@
           const was = b[i] || '.';
           if (was !== ch) diff = ch === '.' || ch === '-' ? ' removed' : was === '.' || was === '-' ? ' added' : ' changed';
         }
-        return `<div class="gcell${i % g.stepsPerBeat === 0 ? ' beat' : ''}${diff}" data-step="${i}"><span class="${cls}${open}"></span></div>`;
+        return `<div class="gcell${i % g.stepsPerBeat === 0 ? ' beat' : ''}${diff}" data-step="${i + offset}"><span class="${cls}${open}"></span></div>`;
       }).join('')}</div>`;
     });
     return html;

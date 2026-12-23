@@ -367,3 +367,4 @@ tr.changed td { color: var(--accent); }
 .jam-pastrow:hover { border-color: var(--accent); }
 .jam-part { display: flex; flex-direction: column; gap: 14px; }
 .jam-part + .jam-part { border-top: 1px dashed var(--line); padding-top: 18px; }
+.gbar + .gbar { margin-top: 8px; }
